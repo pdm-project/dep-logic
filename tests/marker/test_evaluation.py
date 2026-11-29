@@ -54,6 +54,24 @@ def test_evaluates(
 
 
 @pytest.mark.parametrize(
+    ("op", "expected_312", "expected_308"),
+    [
+        ("<", True, False),
+        ("<=", True, False),
+        (">", False, True),
+        (">=", False, True),
+    ],
+)
+def test_evaluates_reversed_version_comparison(
+    op: str, expected_312: bool, expected_308: bool
+) -> None:
+    marker = parse_marker(f'"3.10" {op} python_version')
+
+    assert marker.evaluate({"python_version": "3.12"}) == expected_312
+    assert marker.evaluate({"python_version": "3.8"}) == expected_308
+
+
+@pytest.mark.parametrize(
     ("marker_string", "environment", "expected"),
     [
         (f"os.name == '{os.name}'", None, True),

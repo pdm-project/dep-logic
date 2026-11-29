@@ -214,8 +214,9 @@ class MarkerExpression(SingleMarker):
             else:
                 rhs = normalize_name(rhs)
         if isinstance(rhs, str):
+            spec_op = get_reflect_op(self.op) if self.reversed else self.op
             try:
-                spec = Specifier(f"{self.op}{rhs}")
+                spec = Specifier(f"{spec_op}{rhs}")
             except InvalidSpecifier:
                 pass
             else:
