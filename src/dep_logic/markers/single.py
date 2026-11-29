@@ -144,8 +144,8 @@ class MarkerExpression(SingleMarker):
         if self.op in ("in", "not in"):
             versions: list[str] = []
             op, glue = ("==", "||") if self.op == "in" else ("!=", ",")
-            for part in self.value.split(","):
-                splitted = part.strip().split(".")
+            for part in self.value.replace(",", " ").split():
+                splitted = part.split(".")
                 if part_num := len(splitted) < 3:
                     if self.name == "python_version":
                         splitted.append("*")
