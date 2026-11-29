@@ -4,7 +4,11 @@ import pytest
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
-from dep_logic.specifiers import RangeSpecifier, parse_version_specifier
+from dep_logic.specifiers import (
+    RangeSpecifier,
+    VersionSpecifier,
+    parse_version_specifier,
+)
 
 
 @pytest.mark.parametrize(
@@ -81,6 +85,24 @@ def test_range_simplification_preserves_upper_bound(
                 include_max=False,
             ),
         ),
+        (
+            "==1!2.*",
+            RangeSpecifier(
+                min=Version("1!2.0"),
+                max=Version("1!3.0"),
+                include_min=True,
+                include_max=False,
+            ),
+        ),
+        (
+            "~=1!2.3",
+            RangeSpecifier(
+                min=Version("1!2.3"),
+                max=Version("1!3.0"),
+                include_min=True,
+                include_max=False,
+            ),
+        ),
     ],
 )
 def test_parse_simple_range(value: str, parsed: RangeSpecifier) -> None:
@@ -88,6 +110,25 @@ def test_parse_simple_range(value: str, parsed: RangeSpecifier) -> None:
     assert spec == parsed
     assert str(spec) == value
     assert spec.is_simple()
+
+
+@pytest.mark.parametrize(
+    "expression,candidates",
+    [
+        ("==1!2.*", ["1!1.9", "1!2.0", "1!2.1", "1!3.0"]),
+        ("~=1!2.3", ["1!2.2", "1!2.3", "1!2.9", "1!3.0"]),
+        ("!=1!2.*", ["1!1.9", "1!2.0", "1!2.1", "1!3.0"]),
+    ],
+)
+def test_epoch_specifiers_match_packaging(
+    expression: str, candidates: list[str]
+) -> None:
+    spec = cast(VersionSpecifier, parse_version_specifier(expression))
+    expected = SpecifierSet(expression)
+    for prereleases in (None, False, True):
+        assert [spec.contains(v, prereleases) for v in candidates] == [
+            expected.contains(v, prereleases) for v in candidates
+        ]
 
 
 @pytest.mark.parametrize(

@@ -30,6 +30,15 @@ from dep_logic.specifiers import (
                 )
             ),
         ),
+        (
+            "!=1!2.*",
+            UnionSpecifier(
+                (
+                    RangeSpecifier(max=Version("1!2.0")),
+                    RangeSpecifier(min=Version("1!3.0"), include_min=True),
+                )
+            ),
+        ),
     ],
 )
 def test_parse_simple_union_specifier(spec: str, parsed: UnionSpecifier) -> None:
