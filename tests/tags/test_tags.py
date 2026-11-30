@@ -181,3 +181,47 @@ def test_openbsd_env_spec_roundtrip(release, arch):
         "gil_disabled": False,
     }
     assert EnvSpec.from_spec(**serialized) == original
+
+
+@pytest.mark.parametrize(
+    "requires_python,compatible",
+    [
+        ("==3.10.*", True),
+        ("==3.12.*", True),
+        (">=3.9", True),
+        (">=3.11", True),
+        ("==3.9.*", False),
+        ("==2.7.*", False),
+        ("==4.0.*", False),
+    ],
+)
+def test_py_minor_none_wheel_matches_same_or_newer_minor(requires_python, compatible):
+    env = EnvSpec.from_spec(requires_python, "linux_x86_64", "cpython")
+    result = env.wheel_compatibility("torchrec-1.4.0-py310-none-any.whl")
+    assert (result is not None) is compatible
+
+
+def test_py_minor_none_wheel_keeps_ranking_tuple():
+    env = EnvSpec.from_spec("==3.12.*", "linux_x86_64", "cpython")
+    result = env.wheel_compatibility("torchrec-1.4.0-py310-none-any.whl")
+    assert result is not None
+    assert result[:3] == (3, 10, 0)
+
+
+def test_py27_none_wheel_matches_python_27():
+    env = EnvSpec.from_spec("==2.7.*", "linux_x86_64", "cpython")
+    assert env.wheel_compatibility("foo-1.0-py27-none-any.whl") is not None
+
+
+@pytest.mark.parametrize(
+    "wheel,requires_python,compatible",
+    [
+        ("foo-1.0-cp310-none-any.whl", "==3.10.*", True),
+        ("foo-1.0-cp310-none-any.whl", "==3.12.*", False),
+        ("foo-1.0-py3-none-any.whl", "==3.12.*", True),
+        ("foo-1.0-py3-none-any.whl", "==4.0.*", False),
+    ],
+)
+def test_non_py_minor_none_wheels_keep_exact_ranges(wheel, requires_python, compatible):
+    env = EnvSpec.from_spec(requires_python, "linux_x86_64", "cpython")
+    assert (env.wheel_compatibility(wheel) is not None) is compatible

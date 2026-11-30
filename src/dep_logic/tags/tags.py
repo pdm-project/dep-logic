@@ -194,7 +194,11 @@ class EnvSpec:
                     and abi_impl.endswith("t") is not free_threaded
                 ):
                     return None
-            if major and minor:
+            if major and minor and impl == "py" and abi_impl == "none":
+                # Platform Compatibility Tags, "Python Tag": a generic py<M><m>
+                # wheel without an ABI also runs on every later minor of M.
+                wheel_range = parse_version_specifier(f"~={major}.{minor}")
+            elif major and minor:
                 wheel_range = parse_version_specifier(f"=={major}.{minor}.*")
             else:
                 wheel_range = parse_version_specifier(f"=={major}.*")
