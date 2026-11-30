@@ -123,3 +123,28 @@ def test_union_intesection(a: str, b: str, expected: str) -> None:
 )
 def test_union_union(a: str, b: str, expected: str) -> None:
     assert str(parse_version_specifier(a) | parse_version_specifier(b)) == expected
+
+
+@pytest.mark.parametrize(
+    "spec,version,prereleases,expected",
+    [
+        ("!=1.0", "1.0.post1", None, True),
+        ("!=1.0,<2.0", "1.0.post1", None, True),
+        ("!=1.0,<2.0", "1.0a1", True, True),
+        ("!=1.0", "1.0+local", None, False),
+        (">=0.9,!=1.0.*", "1.1a1", True, True),
+        (">=0.9,!=1.0.*", "1.0a1", True, False),
+        ("!=1.0,!=1.2", "1.0.post1", None, True),
+        ("!=1.0,!=1.2", "1.2a1", True, True),
+        ("!=1.0,!=1.2", "1.2", None, False),
+        (">=0.9,!=1.0,<1.5||>=2.0,!=2.1", "1.0.post1", None, True),
+        (">=0.9,!=1.0,<1.5||>=2.0,!=2.1", "2.1.post1", None, True),
+        (">=0.9,!=1.0,<1.5||>=2.0,!=2.1", "1.7", None, False),
+    ],
+)
+def test_union_contains(
+    spec: str, version: str, prereleases: bool | None, expected: bool
+) -> None:
+    value = parse_version_specifier(spec)
+    assert isinstance(value, UnionSpecifier)
+    assert value.contains(version, prereleases) is expected
