@@ -1,6 +1,8 @@
+from typing import cast
+
 import pytest
 
-from dep_logic.markers import parse_marker
+from dep_logic.markers import MarkerExpression, parse_marker
 
 
 def test_single_marker_normalisation() -> None:
@@ -82,6 +84,12 @@ def test_single_marker_intersect_with_union_leads_to_empty() -> None:
         parse_marker('python_version < "3.7" or python_version >= "3.8"')
     )
     assert intersection.is_empty()
+
+
+def test_python_version_in_accepts_space_separated_values() -> None:
+    marker = cast(MarkerExpression, parse_marker('python_version in "3.10 3.11"'))
+
+    assert str(marker.specifier) == ">=3.10.0,<3.12.0"
 
 
 def test_single_marker_not_in_python_intersection() -> None:
