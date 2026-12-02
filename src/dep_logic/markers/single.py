@@ -265,7 +265,7 @@ class EqualityMarkerUnion(SingleMarker):
             return self.replace(new_values)
         elif isinstance(other, EqualityMarkerUnion):
             new_values = self.values & other.values
-            return self.replace(t.cast(OrderedSet, new_values))
+            return self.replace(new_values)
         else:
             # intersection with InequalityMarkerUnion will be handled in the other class
             return NotImplemented
@@ -350,7 +350,7 @@ class InequalityMultiMarker(SingleMarker):
                 return MultiMarker(self, other)
         elif isinstance(other, EqualityMarkerUnion):
             new_values = other.values - self.values
-            return other.replace(t.cast(OrderedSet, new_values))
+            return other.replace(new_values)
         else:
             assert isinstance(other, InequalityMultiMarker)
             return replace(self, values=self.values | other.values)
@@ -371,11 +371,11 @@ class InequalityMultiMarker(SingleMarker):
             return self.replace(new_values)
         elif isinstance(other, EqualityMarkerUnion):
             new_values = self.values - other.values
-            return self.replace(t.cast(OrderedSet, new_values))
+            return self.replace(new_values)
         else:
             assert isinstance(other, InequalityMultiMarker)
             new_values = self.values & other.values
-            return self.replace(t.cast(OrderedSet, new_values))
+            return self.replace(new_values)
 
     __rand__ = __and__
     __ror__ = __or__
