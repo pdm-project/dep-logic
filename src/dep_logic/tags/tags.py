@@ -4,7 +4,7 @@ import sys
 from dataclasses import dataclass
 from enum import IntEnum, auto
 from platform import python_implementation
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from dep_logic.specifiers.range import RangeSpecifier
 
@@ -12,7 +12,11 @@ from ..specifiers import InvalidSpecifier, VersionSpecifier, parse_version_speci
 from .platform import Platform
 
 if TYPE_CHECKING:
-    from typing import Literal, Self
+    from typing import Literal, Protocol, Self
+
+    class VersionedOs(Protocol):
+        major: int
+        minor: int
 
 
 def parse_wheel_tags(filename: str) -> tuple[list[str], list[str], list[str]]:
@@ -89,12 +93,14 @@ class Implementation:
     def parse(cls, name: str, gil_disabled: bool = False) -> Self:
         if gil_disabled and name != "cpython":
             raise UnsupportedImplementation("Only CPython supports GIL disabled mode")
-        if name in ("cpython", "pypy", "pyston"):
-            return cls(name, gil_disabled)
-        else:
-            raise UnsupportedImplementation(
-                f"Unsupported implementation: {name}, expected cpython, pypy, or pyston"
-            )
+
+        match name:
+            case "cpython" | "pypy" | "pyston":
+                return cls(name, gil_disabled)
+
+        raise UnsupportedImplementation(
+            f"Unsupported implementation: {name}, expected cpython, pypy, or pyston"
+        )
 
 
 class EnvCompatibility(IntEnum):
@@ -254,7 +260,7 @@ class EnvSpec:
         )
 
     def markers(self) -> dict[str, str]:
-        result = {}
+        result: dict[str, str] = {}
         if (
             isinstance(self.requires_python, RangeSpecifier)
             and (version := self.requires_python.min) is not None
@@ -287,16 +293,16 @@ class EnvSpec:
             return EnvCompatibility.INCOMPATIBLE
         if self.platform is None or target.platform is None:
             return EnvCompatibility.LOWER_OR_EQUAL
-        if self.platform.arch != target.platform.arch:
+        platform = self.platform
+        if platform.arch != target.platform.arch:
             return EnvCompatibility.INCOMPATIBLE
-        if type(self.platform.os) is not type(target.platform.os):
+        if type(platform.os) is not type(target.platform.os):
             return EnvCompatibility.INCOMPATIBLE
 
-        if hasattr(self.platform.os, "major") and hasattr(self.platform.os, "minor"):
-            if (self.platform.os.major, self.platform.os.minor) <= (  # type: ignore[attr-defined]
-                target.platform.os.major,  # type: ignore[attr-defined]
-                target.platform.os.minor,  # type: ignore[attr-defined]
-            ):
+        if hasattr(platform.os, "major") and hasattr(platform.os, "minor"):
+            self_os = cast("VersionedOs", platform.os)
+            target_os = cast("VersionedOs", target.platform.os)
+            if (self_os.major, self_os.minor) <= (target_os.major, target_os.minor):
                 return EnvCompatibility.LOWER_OR_EQUAL
             else:
                 return EnvCompatibility.HIGHER
