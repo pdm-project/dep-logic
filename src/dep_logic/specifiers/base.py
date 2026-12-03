@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import abc
-import typing as t
+from abc import ABC, abstractmethod
+from typing import Any
 
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
@@ -13,23 +13,23 @@ class InvalidSpecifier(ValueError):
     pass
 
 
-class BaseSpecifier(metaclass=abc.ABCMeta):
-    @abc.abstractmethod
+class BaseSpecifier(ABC):
+    @abstractmethod
     def __str__(self) -> str:
         """
         Returns the str representation of this Specifier-like object. This
         should be representative of the Specifier itself.
         """
 
-    @abc.abstractmethod
-    def __and__(self, other: t.Any) -> BaseSpecifier:
+    @abstractmethod
+    def __and__(self, other: Any) -> BaseSpecifier:
         raise NotImplementedError
 
-    @abc.abstractmethod
-    def __or__(self, other: t.Any) -> BaseSpecifier:
+    @abstractmethod
+    def __or__(self, other: Any) -> BaseSpecifier:
         raise NotImplementedError
 
-    @abc.abstractmethod
+    @abstractmethod
     def __invert__(self) -> BaseSpecifier:
         raise NotImplementedError
 
@@ -45,27 +45,27 @@ class BaseSpecifier(metaclass=abc.ABCMeta):
     def is_any(self) -> bool:
         return False
 
-    @abc.abstractmethod
-    def __contains__(self, value: str) -> bool:
+    @abstractmethod
+    def __contains__(self, value: str, /) -> bool:
         raise NotImplementedError
 
 
 class VersionSpecifier(BaseSpecifier):
-    @abc.abstractmethod
+    @abstractmethod
     def contains(
         self, version: UnparsedVersion, prereleases: bool | None = None
     ) -> bool:
         raise NotImplementedError
 
     @property
-    @abc.abstractmethod
+    @abstractmethod
     def num_parts(self) -> int:
         raise NotImplementedError
 
     def __contains__(self, version: UnparsedVersion) -> bool:
         return self.contains(version)
 
-    @abc.abstractmethod
+    @abstractmethod
     def to_specifierset(self) -> SpecifierSet:
         """Convert to a packaging.specifiers.SpecifierSet object."""
         raise NotImplementedError

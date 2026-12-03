@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import itertools
-import typing as t
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
+from typing import Any, cast
 
 from packaging.specifiers import SpecifierSet
 
@@ -50,7 +51,7 @@ class UnionSpecifier(VersionSpecifier):
         segments: list[SpecifierSet] = []
         first = self.ranges[0]
         exclusions: list[str] = []
-        for left, right in zip(self.ranges, self.ranges[1:]):
+        for left, right in itertools.pairwise(self.ranges):
             if (exclusion := _gap_exclusion(left, right)) is not None:
                 exclusions.append(exclusion)
             else:
@@ -69,7 +70,9 @@ class UnionSpecifier(VersionSpecifier):
         return "||".join(map(str, self.ranges))
 
     @staticmethod
-    def _from_ranges(ranges: t.Sequence[RangeSpecifier]) -> BaseSpecifier:
+    def _from_ranges(
+        ranges: Sequence[RangeSpecifier],
+    ) -> EmptySpecifier | RangeSpecifier | UnionSpecifier:
         if (ranges_number := len(ranges)) == 0:
             return EmptySpecifier()
         elif ranges_number == 1:
@@ -88,13 +91,13 @@ class UnionSpecifier(VersionSpecifier):
         # version, so evaluate the equivalent `!=` form instead of each range.
         return any(segment.contains(version, prereleases) for segment in self._segments)
 
-    def __invert__(self) -> BaseSpecifier:
+    def __invert__(self) -> EmptySpecifier | RangeSpecifier | UnionSpecifier:
         to_union: list[RangeSpecifier] = []
         if (first := self.ranges[0]).min is not None:
             to_union.append(
                 RangeSpecifier(max=first.min, include_max=not first.include_min)
             )
-        for a, b in zip(self.ranges, self.ranges[1:]):
+        for a, b in itertools.pairwise(self.ranges):
             to_union.append(
                 RangeSpecifier(
                     min=a.max,
@@ -109,7 +112,7 @@ class UnionSpecifier(VersionSpecifier):
             )
         return self._from_ranges(to_union)
 
-    def __and__(self, other: t.Any) -> BaseSpecifier:
+    def __and__(self, other: Any) -> BaseSpecifier:
         if isinstance(other, RangeSpecifier):
             if other.is_any():
                 return self
@@ -132,7 +135,7 @@ class UnionSpecifier(VersionSpecifier):
 
     __rand__ = __and__
 
-    def __or__(self, other: t.Any) -> BaseSpecifier:
+    def __or__(self, other: Any) -> BaseSpecifier:
         if isinstance(other, RangeSpecifier):
             if other.is_any():
                 return other
@@ -140,7 +143,7 @@ class UnionSpecifier(VersionSpecifier):
             ranges = iter(self.ranges)
             for range in ranges:
                 if range.can_combine(other):
-                    other = t.cast(RangeSpecifier, other | range)
+                    other = cast(RangeSpecifier, other | range)
                 elif other.allows_lower(range):
                     # all following ranges are higher than the input, quit the loop
                     # and copy the rest ranges.
@@ -155,7 +158,7 @@ class UnionSpecifier(VersionSpecifier):
                 new_ranges.append(other)
             return self._from_ranges(new_ranges)
         elif isinstance(other, UnionSpecifier):
-            result = self
+            result: BaseSpecifier = self
             for range in other.ranges:
                 result = result | range
             return result

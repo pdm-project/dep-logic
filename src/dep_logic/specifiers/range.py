@@ -2,19 +2,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from functools import cached_property
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
 from dep_logic.specifiers.base import (
-    BaseSpecifier,
     InvalidSpecifier,
     UnparsedVersion,
     VersionSpecifier,
 )
 from dep_logic.specifiers.special import EmptySpecifier
 from dep_logic.utils import first_different_index, pad_zeros
+
+if TYPE_CHECKING:
+    from .union import UnionSpecifier
 
 
 @dataclass(frozen=True, unsafe_hash=True, slots=True, repr=False)
@@ -82,7 +84,9 @@ class RangeSpecifier(VersionSpecifier):
         simplified = self._simplified_form
         if simplified is not None:
             return simplified
-        return f"{'>=' if self.include_min else '>'}{self.min},{'<=' if self.include_max else '<'}{self.max}"
+        eq_min = "=" if self.include_min else ""
+        eq_max = "=" if self.include_max else ""
+        return f">{eq_min}{self.min},<{eq_max}{self.max}"
 
     def contains(
         self, version: UnparsedVersion, prereleases: bool | None = None
@@ -91,7 +95,7 @@ class RangeSpecifier(VersionSpecifier):
             version = Version(version)
         return self.to_specifierset().contains(version, prereleases)
 
-    def __invert__(self) -> BaseSpecifier:
+    def __invert__(self) -> EmptySpecifier | RangeSpecifier | UnionSpecifier:
         from dep_logic.specifiers.union import UnionSpecifier
 
         if self.min is None and self.max is None:
