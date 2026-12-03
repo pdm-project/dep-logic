@@ -5,7 +5,7 @@ import itertools
 import re
 from collections.abc import Iterable, Iterator
 from collections.abc import Set as AbstractSet
-from typing import TYPE_CHECKING, Protocol, TypeVar
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar, overload
 
 _prefix_regex = re.compile(r"^([0-9]+)((?:a|b|c|rc)[0-9]+)$")
 
@@ -176,10 +176,19 @@ class OrderedSet(AbstractSet[T]):
         return next(iter(self._data))
 
     if TYPE_CHECKING:
+        S = TypeVar("S", bound=Ident)
 
-        def __and__(self, other: AbstractSet[T]) -> OrderedSet[T]: ...
+        def __sub__(self, other: AbstractSet[Any]) -> OrderedSet[T]: ...
+
+        def __and__(self, other: AbstractSet[Any]) -> OrderedSet[T]: ...
+
+        @overload
         def __or__(self, other: AbstractSet[T]) -> OrderedSet[T]: ...
-        def __sub__(self, other: AbstractSet[T]) -> OrderedSet[T]: ...
+
+        @overload
+        def __or__(self, other: AbstractSet[S]) -> OrderedSet[T | S]: ...
+
+        def __or__(self, other: AbstractSet[Any]) -> OrderedSet[Any]: ...
 
 
 def normalize_name(name: str) -> str:

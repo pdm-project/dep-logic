@@ -204,8 +204,8 @@ class MarkerExpression(SingleMarker):
             lhs, rhs = self.value, target
             oper = _operators.get(get_reflect_op(self.op))
         else:
+            assert isinstance(target, str)
             lhs, rhs = target, self.value
-            assert isinstance(lhs, str)
             oper = _operators.get(self.op)
         if self.name in MARKERS_ALLOWING_SET:
             lhs = normalize_name(lhs)
@@ -232,7 +232,7 @@ class MarkerExpression(SingleMarker):
 
 @dataclass(frozen=True, unsafe_hash=True, slots=True, repr=False)
 class EqualityMarkerUnion(SingleMarker):
-    name: str
+    name: str  # ty:ignore[incompatible-attribute-override]
     values: OrderedSet[str]
 
     def __str__(self) -> str:
@@ -307,7 +307,7 @@ class EqualityMarkerUnion(SingleMarker):
 
 @dataclass(frozen=True, unsafe_hash=True, slots=True, repr=False)
 class InequalityMultiMarker(SingleMarker):
-    name: str
+    name: str  # ty:ignore[incompatible-attribute-override]
     values: OrderedSet[str]
 
     def __str__(self) -> str:
