@@ -1,15 +1,28 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any, TypeVar, overload
 
 from dep_logic.markers.base import BaseMarker, EvaluationContext
 
+if TYPE_CHECKING:
+    from typing import Self
+
+    from .empty import EmptyMarker
+
+T = TypeVar("T", bound=BaseMarker)
+
 
 class AnyMarker(BaseMarker):
-    def __invert__(self) -> BaseMarker:
+    def __invert__(self) -> EmptyMarker:
         from dep_logic.markers.empty import EmptyMarker
 
         return EmptyMarker()
+
+    @overload
+    def __and__(self, other: T) -> T: ...
+
+    @overload
+    def __and__(self, other: Any) -> BaseMarker: ...
 
     def __and__(self, other: Any) -> BaseMarker:
         if not isinstance(other, BaseMarker):
@@ -17,6 +30,12 @@ class AnyMarker(BaseMarker):
         return other
 
     __rand__ = __and__
+
+    @overload
+    def __or__(self, other: BaseMarker) -> Self: ...
+
+    @overload
+    def __or__(self, other: Any) -> BaseMarker: ...
 
     def __or__(self, other: Any) -> BaseMarker:
         if not isinstance(other, BaseMarker):
@@ -35,13 +54,13 @@ class AnyMarker(BaseMarker):
     ):
         return True
 
-    def without_extras(self) -> BaseMarker:
+    def without_extras(self) -> Self:
         return self
 
-    def exclude(self, marker_name: str) -> BaseMarker:
+    def exclude(self, marker_name: str) -> Self:
         return self
 
-    def only(self, *marker_names: str) -> BaseMarker:
+    def only(self, *marker_names: str) -> Self:
         return self
 
     def __str__(self) -> str:
