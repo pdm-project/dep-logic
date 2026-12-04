@@ -59,20 +59,20 @@ class Platform:
         - `musllinux_X_Y_x86_64`
         - `musllinux_X_Y_aarch64`
         """
-        if platform == "linux":
-            return cls(os.Manylinux(2, 40), Arch.X86_64)
-        elif platform == "windows":
-            return cls(os.Windows(), Arch.X86_64)
-        elif platform == "macos":
-            return cls(os.Macos(14, 0), Arch.Aarch64)
-        elif platform == "alpine":
-            return cls(os.Musllinux(1, 2), Arch.X86_64)
-        elif platform.startswith("windows_"):
+        match platform:
+            case "linux":
+                return cls(os.Manylinux(2, 40), Arch.X86_64)
+            case "windows":
+                return cls(os.Windows(), Arch.X86_64)
+            case "alpine":
+                return cls(os.Musllinux(1, 2), Arch.X86_64)
+            case "macos_x86_64":
+                return cls(os.Macos(14, 0), Arch.X86_64)
+            case "macos" | "macos_arm64":
+                return cls(os.Macos(14, 0), Arch.Aarch64)
+
+        if platform.startswith("windows_"):
             return cls(os.Windows(), Arch.parse(platform.split("_", 1)[1]))
-        elif platform == "macos_arm64":
-            return cls(os.Macos(14, 0), Arch.Aarch64)
-        elif platform == "macos_x86_64":
-            return cls(os.Macos(14, 0), Arch.X86_64)
         elif (m := _platform_major_minor_re.match(platform)) is not None:
             os_name, major, minor, arch = m.groups()
             if os_name == "manylinux":
@@ -85,7 +85,7 @@ class Platform:
             os_, arch = platform.split("_", 1)
             if os_ in _os_mapping:
                 release, _, arch = arch.partition("_")
-                return cls(_os_mapping[os_](release), Arch.parse(arch))
+                return cls(_os_mapping[os_](release), Arch.parse(arch))  # ty:ignore
             try:
                 return cls(os.Generic(os_), Arch.parse(arch))
             except ValueError as e:
@@ -133,7 +133,7 @@ class Platform:
             musl_version = _get_musl_version(sys.executable)
             glibc_version = _get_glibc_version()
             if musl_version:
-                os_ = os.Musllinux(musl_version[0], musl_version[1])
+                os_: os.Os = os.Musllinux(musl_version[0], musl_version[1])
             else:
                 os_ = os.Manylinux(glibc_version[0], glibc_version[1])
         elif operating_system == "win":
@@ -147,15 +147,12 @@ class Platform:
             # https://github.com/pypa/packaging/blob/cc938f984bbbe43c5734b9656c9837ab3a28191f/src/packaging/tags.py#L356-L363
             is_32bit = struct.calcsize("P") == 4
             if is_32bit:
-                if architecture.startswith("ppc"):
-                    architecture = "ppc"
-                else:
-                    architecture = "i386"
+                architecture = "ppc" if architecture.startswith("ppc") else "i386"
 
-            version = version.split(".")
-            os_ = os.Macos(int(version[0]), int(version[1]))
+            version_parts = version.split(".")
+            os_ = os.Macos(int(version_parts[0]), int(version_parts[1]))
         elif operating_system in _os_mapping:
-            os_ = _os_mapping[operating_system](version)
+            os_ = _os_mapping[operating_system](version)  # ty:ignore
         else:
             os_ = os.Generic(operating_system)
 
@@ -259,16 +256,16 @@ class Platform:
         elif isinstance(os_, os.Illumos):
             # See https://github.com/python/cpython/blob/46c8d915715aa2bd4d697482aa051fe974d440e1/Lib/sysconfig.py#L722-L730
             try:
-                major, other = os_.release.split("_", 1)
+                major_part, other = os_.release.split("_", 1)
             except ValueError:
                 platform_tags.append(f"{str(os_).lower()}_{os_.release}_{arch}")
             else:
-                major_ver = int(major)
+                major_ver = int(major_part)
                 if major_ver >= 5:
                     # SunOS 5 == Solaris 2
                     release = f"{major_ver - 3}_{other}"
-                    arch = f"{arch}_64bit"
-                    platform_tags.append(f"solaris_{release}_{arch}")
+                    architecture = f"{arch}_64bit"
+                    platform_tags.append(f"solaris_{release}_{architecture}")
         elif isinstance(os_, os.Generic):
             platform_tags.append(f"{os_}_{arch}")
         else:
@@ -362,10 +359,7 @@ class Arch(Enum):
             return None
 
     def get_mac_binary_formats(self) -> list[str]:
-        if self == Arch.Aarch64:
-            formats = ["arm64"]
-        else:
-            formats = [self.value]
+        formats = ["arm64"] if self == Arch.Aarch64 else [self.value]
 
         if self == Arch.X86_64:
             formats.extend(["intel", "fat64", "fat32"])
