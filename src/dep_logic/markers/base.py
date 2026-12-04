@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from abc import ABCMeta, abstractmethod
+from abc import ABC, abstractmethod
 from typing import Any, Literal
 
 EvaluationContext = Literal["lock_file", "metadata", "requirement"]
 
 
-class BaseMarker(metaclass=ABCMeta):
+class BaseMarker(ABC):
     @property
     def complexity(self) -> tuple[int, ...]:
         """
