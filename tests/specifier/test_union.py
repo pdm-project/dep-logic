@@ -148,3 +148,23 @@ def test_union_contains(
     value = parse_version_specifier(spec)
     assert isinstance(value, UnionSpecifier)
     assert value.contains(version, prereleases) is expected
+
+
+@pytest.mark.parametrize(
+    "spec,version,expected",
+    [
+        ("<1.0||>=1.0.post1", "1.0", False),
+        ("<1.0||>=1.0.post1", "1.0.post1", True),
+        ("<1.0.post1||>=2.0", "1.0", True),
+        ("<1.0.post1||>=2.0", "1.5", False),
+        ("<1.0||>=2.0.post1", "2.0", False),
+        ("<1.0||>=2.0.post1", "2.0.post1", True),
+    ],
+)
+def test_union_gap_with_post_release_bound(
+    spec: str, version: str, expected: bool
+) -> None:
+    value = parse_version_specifier(spec)
+    assert isinstance(value, UnionSpecifier)
+    assert str(value) == spec
+    assert value.contains(version) is expected
