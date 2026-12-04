@@ -204,8 +204,8 @@ class MarkerExpression(SingleMarker):
             lhs, rhs = self.value, target
             oper = _operators.get(get_reflect_op(self.op))
         else:
+            assert isinstance(target, str)
             lhs, rhs = target, self.value
-            assert isinstance(lhs, str)
             oper = _operators.get(self.op)
         if self.name in MARKERS_ALLOWING_SET:
             lhs = normalize_name(lhs)
@@ -232,7 +232,7 @@ class MarkerExpression(SingleMarker):
 
 @dataclass(frozen=True, unsafe_hash=True, slots=True, repr=False)
 class EqualityMarkerUnion(SingleMarker):
-    name: str
+    name: str  # ty:ignore[incompatible-attribute-override]
     values: OrderedSet[str]
 
     def __str__(self) -> str:
@@ -265,7 +265,7 @@ class EqualityMarkerUnion(SingleMarker):
             return self.replace(new_values)
         elif isinstance(other, EqualityMarkerUnion):
             new_values = self.values & other.values
-            return self.replace(t.cast(OrderedSet, new_values))
+            return self.replace(new_values)
         else:
             # intersection with InequalityMarkerUnion will be handled in the other class
             return NotImplemented
@@ -307,7 +307,7 @@ class EqualityMarkerUnion(SingleMarker):
 
 @dataclass(frozen=True, unsafe_hash=True, slots=True, repr=False)
 class InequalityMultiMarker(SingleMarker):
-    name: str
+    name: str  # ty:ignore[incompatible-attribute-override]
     values: OrderedSet[str]
 
     def __str__(self) -> str:
@@ -350,7 +350,7 @@ class InequalityMultiMarker(SingleMarker):
                 return MultiMarker(self, other)
         elif isinstance(other, EqualityMarkerUnion):
             new_values = other.values - self.values
-            return other.replace(t.cast(OrderedSet, new_values))
+            return other.replace(new_values)
         else:
             assert isinstance(other, InequalityMultiMarker)
             return replace(self, values=self.values | other.values)
@@ -371,11 +371,11 @@ class InequalityMultiMarker(SingleMarker):
             return self.replace(new_values)
         elif isinstance(other, EqualityMarkerUnion):
             new_values = self.values - other.values
-            return self.replace(t.cast(OrderedSet, new_values))
+            return self.replace(new_values)
         else:
             assert isinstance(other, InequalityMultiMarker)
             new_values = self.values & other.values
-            return self.replace(t.cast(OrderedSet, new_values))
+            return self.replace(new_values)
 
     __rand__ = __and__
     __ror__ = __or__

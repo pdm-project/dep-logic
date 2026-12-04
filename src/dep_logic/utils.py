@@ -5,7 +5,7 @@ import itertools
 import re
 from collections.abc import Iterable, Iterator
 from collections.abc import Set as AbstractSet
-from typing import TYPE_CHECKING, Protocol, TypeVar
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar, overload
 
 _prefix_regex = re.compile(r"^([0-9]+)((?:a|b|c|rc)[0-9]+)$")
 
@@ -35,9 +35,7 @@ def version_split(version: str) -> list[str]:
 
 
 def is_not_suffix(segment: str) -> bool:
-    return not any(
-        segment.startswith(prefix) for prefix in ("dev", "a", "b", "rc", "post")
-    )
+    return not segment.startswith(("dev", "a", "b", "rc", "post"))
 
 
 def flatten_items(items: Iterable[T], flatten_cls: type[Iterable[T]]) -> list[T]:
@@ -70,10 +68,10 @@ def pad_zeros(parts: list[int], to_length: int) -> list[int]:
 
 @functools.cache
 def cnf(marker: BaseMarker) -> BaseMarker:
+    """Transforms the marker into CNF (conjunctive normal form)."""
     from dep_logic.markers.multi import MultiMarker
     from dep_logic.markers.union import MarkerUnion
 
-    """Transforms the marker into CNF (conjunctive normal form)."""
     if isinstance(marker, MarkerUnion):
         cnf_markers = [cnf(m) for m in marker.markers]
         sub_marker_lists = [
@@ -160,11 +158,7 @@ def get_reflect_op(op: str) -> str:
 
 class OrderedSet(AbstractSet[T]):
     def __init__(self, iterable: Iterable[T]) -> None:
-        self._data: list[T] = []
-        for item in iterable:
-            if item in self._data:
-                continue
-            self._data.append(item)
+        self._data: dict[T, None] = dict.fromkeys(iterable)
 
     def __hash__(self) -> int:
         return self._hash()
@@ -179,7 +173,22 @@ class OrderedSet(AbstractSet[T]):
         return len(self._data)
 
     def peek(self) -> T:
-        return self._data[0]
+        return next(iter(self._data))
+
+    if TYPE_CHECKING:
+        S = TypeVar("S", bound=Ident)
+
+        def __sub__(self, other: AbstractSet[Any]) -> OrderedSet[T]: ...
+
+        def __and__(self, other: AbstractSet[Any]) -> OrderedSet[T]: ...
+
+        @overload
+        def __or__(self, other: AbstractSet[T]) -> OrderedSet[T]: ...
+
+        @overload
+        def __or__(self, other: AbstractSet[S]) -> OrderedSet[T | S]: ...
+
+        def __or__(self, other: AbstractSet[Any]) -> OrderedSet[Any]: ...
 
 
 def normalize_name(name: str) -> str:
