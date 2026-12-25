@@ -17,6 +17,23 @@ def test_multi_marker() -> None:
     )
 
 
+def test_union_with_empty_marker() -> None:
+    m = parse_marker(
+        'sys_platform == "linux" and platform_machine == "arm64"'
+        ' or platform_python_implementation == "CPython"'
+        ' and platform_machine == "arm64"'
+        ' or platform_python_implementation == "CPython" and sys_platform == "win32"'
+        ' or python_version >= "3.10" and sys_platform == "win32"'
+    )
+    contradiction = parse_marker('os_name == "nt"') & parse_marker('os_name == "posix"')
+    assert contradiction.is_empty()
+
+    assert m | contradiction == m
+    assert contradiction | m == m
+    assert parse_marker(str(m | contradiction)) == m
+    assert (EmptyMarker() | contradiction).is_empty()
+
+
 def test_multi_marker_is_empty_is_contradictory() -> None:
     m = parse_marker(
         'sys_platform == "linux" and python_version >= "3.5" and python_version < "2.8"'

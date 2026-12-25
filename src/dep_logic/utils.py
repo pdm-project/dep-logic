@@ -118,6 +118,10 @@ def union(*markers: BaseMarker) -> BaseMarker:
     from dep_logic.markers.multi import MultiMarker
     from dep_logic.markers.union import MarkerUnion
 
+    # Empty markers add nothing to the union, but the unnormalized candidate below
+    # would keep them.
+    markers = tuple(m for m in markers if not m.is_empty()) or markers[:1]
+
     # Sometimes normalization makes it more complicate instead of simple
     # -> choose candidate with the least complexity
     unnormalized: BaseMarker = MarkerUnion(*markers)
