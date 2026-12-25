@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 import functools
-import itertools
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from collections.abc import Set as AbstractSet
 from typing import TYPE_CHECKING, Any, Protocol, TypeVar, overload
 
@@ -66,6 +65,28 @@ def pad_zeros(parts: list[int], to_length: int) -> list[int]:
     return parts + [0] * (to_length - len(parts))
 
 
+def _distribute(groups: Iterable[Sequence[T]]) -> Iterable[Sequence[T]]:
+    """Distribute one normal form over the other, skipping redundant terms.
+
+    This is `itertools.product(*groups)`, except that a term already containing an
+    item of the next group is kept as is. Extending it with the other items would only
+    give terms implied by it, since `a or (a and b)` and `a and (a or b)` are both just
+    `a`. Groups often share items, so the plain product is needlessly huge.
+    """
+    # Use dict for deterministic order
+    terms: dict[frozenset[T], tuple[T, ...]] = {frozenset(): ()}
+    for group in groups:
+        expanded: dict[frozenset[T], tuple[T, ...]] = {}
+        for key, term in terms.items():
+            if key.isdisjoint(group):
+                for item in group:
+                    expanded.setdefault(key | {item}, (*term, item))
+            else:
+                expanded.setdefault(key, term)
+        terms = expanded
+    return terms.values()
+
+
 @functools.cache
 def cnf(marker: BaseMarker) -> BaseMarker:
     """Transforms the marker into CNF (conjunctive normal form)."""
@@ -78,7 +99,7 @@ def cnf(marker: BaseMarker) -> BaseMarker:
             m.markers if isinstance(m, MultiMarker) else [m] for m in cnf_markers
         ]
         return MultiMarker.of(
-            *[MarkerUnion.of(*c) for c in itertools.product(*sub_marker_lists)]
+            *[MarkerUnion.of(*c) for c in _distribute(sub_marker_lists)]
         )
 
     if isinstance(marker, MultiMarker):
@@ -99,7 +120,7 @@ def dnf(marker: BaseMarker) -> BaseMarker:
             m.markers if isinstance(m, MarkerUnion) else [m] for m in dnf_markers
         ]
         return MarkerUnion.of(
-            *[MultiMarker.of(*c) for c in itertools.product(*sub_marker_lists)]
+            *[MultiMarker.of(*c) for c in _distribute(sub_marker_lists)]
         )
 
     if isinstance(marker, MarkerUnion):
