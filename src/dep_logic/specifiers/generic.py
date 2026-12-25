@@ -14,12 +14,22 @@ Operator = t.Callable[[str, str], bool]
 class GenericSpecifier(BaseSpecifier):
     op: str
     value: str
-    op_order: t.ClassVar[dict[str, int]] = {"==": 0, "!=": 1, "in": 2, "not in": 3}
+    op_order: t.ClassVar[dict[str, int]] = {
+        "==": 0,
+        "!=": 1,
+        "in": 2,
+        "not in": 3,
+        "contains": 4,
+        "not contains": 5,
+    }
     _op_map: t.ClassVar[dict[str, Operator]] = {
         "==": operator.eq,
         "!=": operator.ne,
         "in": lambda lhs, rhs: lhs in rhs,
         "not in": lambda lhs, rhs: lhs not in rhs,
+        # The reversed forms of the above: `"value" in name`
+        "contains": lambda lhs, rhs: rhs in lhs,
+        "not contains": lambda lhs, rhs: rhs not in lhs,
         ">": operator.gt,
         ">=": operator.ge,
         "<": operator.lt,
@@ -39,6 +49,8 @@ class GenericSpecifier(BaseSpecifier):
             "!=": "==",
             "not in": "in",
             "in": "not in",
+            "contains": "not contains",
+            "not contains": "contains",
             "<": ">=",
             "<=": ">",
             ">": "<=",
@@ -62,13 +74,17 @@ class GenericSpecifier(BaseSpecifier):
             if this.value == that.value:
                 return EmptySpecifier()
             return this
-        elif (this.op, that.op) == ("in", "not in") and this.value == that.value:
+        elif this._is_opposite_membership(that):
             return EmptySpecifier()
-        elif (this.op, that.op) == ("==", "in"):
-            if this.value in that.value:
+        elif this.op == "==" and that.op in ("in", "contains", "not contains"):
+            if this.value in that:
                 return this
             return EmptySpecifier()
-        elif (this.op, that.op) == ("!=", "not in") and this.value in that.value:
+        elif (
+            this.op == "!="
+            and that.op in ("not in", "contains", "not contains")
+            and this.value not in that
+        ):
             return that
         else:
             raise NotImplementedError
@@ -87,18 +103,28 @@ class GenericSpecifier(BaseSpecifier):
             return that
         elif (
             (this.op == "!=" and that.op == "!=")
-            or (this.op == "in" and that.op == "not in" and this.value == that.value)
+            or this._is_opposite_membership(that)
             or (this.op == "!=" and that.op == "in" and this.value in that.value)
         ):
             return AnySpecifier()
-        elif this.op == "!=" and that.op == "not in":
-            if this.value in that.value:
+        elif this.op == "!=" and that.op in ("not in", "contains", "not contains"):
+            if this.value not in that:
                 return this
             return AnySpecifier()
-        elif this.op == "==" and that.op == "in" and this.value in that.value:
+        elif (
+            this.op == "=="
+            and that.op in ("in", "contains", "not contains")
+            and this.value in that
+        ):
             return that
         else:
             raise NotImplementedError
+
+    def _is_opposite_membership(self, other: GenericSpecifier) -> bool:
+        return self.value == other.value and (self.op, other.op) in (
+            ("in", "not in"),
+            ("contains", "not contains"),
+        )
 
     def __contains__(self, value: str) -> bool:
         return self._op_map[self.op](value, self.value)

@@ -4,7 +4,7 @@ import functools
 import operator
 import typing as t
 from abc import abstractmethod
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 
 from packaging.markers import default_environment
 from packaging.specifiers import InvalidSpecifier, Specifier
@@ -95,13 +95,31 @@ class SingleMarker(BaseMarker):
         raise NotImplementedError
 
 
-@dataclass(unsafe_hash=True, slots=True, repr=False)
+@dataclass(eq=False, slots=True, repr=False)
 class MarkerExpression(SingleMarker):
     name: str
     op: str
     value: str
-    reversed: bool = field(default=False, compare=False, hash=False)
-    _specifier: BaseSpecifier | None = field(default=None, compare=False, hash=False)
+    reversed: bool = False
+    _specifier: BaseSpecifier | None = None
+
+    @property
+    def is_containment(self) -> bool:
+        """Whether the marker is like `"value" in name`. Unlike comparisons, it isn't
+        equivalent to the marker with the operands swapped.
+        """
+        return self.reversed and self.op in ("in", "not in")
+
+    def _key(self) -> tuple[str, str, str, bool]:
+        return self.name, self.op, self.value, self.is_containment
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, MarkerExpression):
+            return NotImplemented
+        return self._key() == other._key()
+
+    def __hash__(self) -> int:
+        return hash(self._key())
 
     @property
     def specifier(self) -> BaseSpecifier:
@@ -139,6 +157,9 @@ class MarkerExpression(SingleMarker):
     def _get_specifier(self) -> BaseSpecifier:
         from dep_logic.specifiers import parse_version_specifier
 
+        if self.is_containment:
+            op = "contains" if self.op == "in" else "not contains"
+            return GenericSpecifier(op, self.value)
         if self.name not in self._VERSION_LIKE_MARKER_NAME:
             return GenericSpecifier(self.op, self.value)
         if self.op in ("in", "not in"):
@@ -414,10 +435,18 @@ def _merge_single_markers(
     from dep_logic.markers.multi import MultiMarker
     from dep_logic.markers.union import MarkerUnion
 
-    if {marker1.name, marker2.name} == PYTHON_VERSION_MARKERS:
+    has_containment = marker1.is_containment or marker2.is_containment
+    if {marker1.name, marker2.name} == PYTHON_VERSION_MARKERS and not has_containment:
         return _merge_python_version_single_markers(marker1, marker2, merge_class)
 
     if marker1.name != marker2.name:
+        return None
+
+    if (
+        marker1.is_containment != marker2.is_containment
+        and marker1.name in SingleMarker._VERSION_LIKE_MARKER_NAME
+    ):
+        # Substring matching can't be combined with version comparison
         return None
 
     # "extra" is special because it can have multiple values at the same time.

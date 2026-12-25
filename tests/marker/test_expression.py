@@ -307,3 +307,78 @@ def test_single_marker_union_with_inverse() -> None:
 )
 def test_single_marker_union_extras(marker1: str, marker2: str, expected: str) -> None:
     assert str(parse_marker(marker1) | (parse_marker(marker2))) == expected
+
+
+@pytest.mark.parametrize(
+    ("marker1", "marker2", "expected_intersection", "expected_union"),
+    [
+        (
+            'platform_machine == "arm64"',
+            '"64" in platform_machine',
+            'platform_machine == "arm64"',
+            '"64" in platform_machine',
+        ),
+        (
+            'platform_machine == "arm64"',
+            '"64" not in platform_machine',
+            "<empty>",
+            None,
+        ),
+        (
+            'platform_machine != "arm64"',
+            '"64" in platform_machine',
+            None,
+            "",
+        ),
+        (
+            'platform_machine != "arm64"',
+            '"64" not in platform_machine',
+            '"64" not in platform_machine',
+            'platform_machine != "arm64"',
+        ),
+        (
+            'platform_machine == "i386"',
+            '"64" in platform_machine',
+            "<empty>",
+            None,
+        ),
+        (
+            '"64" in platform_machine',
+            '"64" not in platform_machine',
+            "<empty>",
+            "",
+        ),
+        # The operands of `in` can't be swapped
+        ('"posix" in os_name', 'os_name in "posix"', None, None),
+        # Substring matching isn't mixed with version comparison
+        (
+            '"microsoft" in platform_release',
+            'platform_release != "5.10"',
+            None,
+            None,
+        ),
+        ('"3.1" in python_version', 'python_version >= "3.8"', None, None),
+        ('"8.1" in python_version', '"8.1" in python_full_version', None, None),
+    ],
+)
+def test_merging_reversed_containment(
+    marker1: str,
+    marker2: str,
+    expected_intersection: str | None,
+    expected_union: str | None,
+) -> None:
+    m1, m2 = parse_marker(marker1), parse_marker(marker2)
+
+    if expected_intersection is None:
+        expected_intersection = f"{marker1} and {marker2}"
+    if expected_union is None:
+        expected_union = f"{marker1} or {marker2}"
+    assert str(m1 & m2) == expected_intersection
+    assert str(m1 | m2) == expected_union
+
+
+def test_reversed_containment_is_not_equal_to_plain_membership() -> None:
+    assert parse_marker('"posix" in os_name') != parse_marker('os_name in "posix"')
+    assert parse_marker('"3.8" <= python_version') == parse_marker(
+        'python_version >= "3.8"'
+    )
