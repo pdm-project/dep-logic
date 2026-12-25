@@ -22,8 +22,8 @@ def test_union_with_empty_marker() -> None:
         'sys_platform == "linux" and platform_machine == "arm64"'
         ' or platform_python_implementation == "CPython"'
         ' and platform_machine == "arm64"'
-        ' or platform_python_implementation == "CPython" and sys_platform == "win32"'
-        ' or python_version >= "3.10" and sys_platform == "win32"'
+        ' or platform_python_implementation == "CPython" and sys_platform == "darwin"'
+        ' or python_version >= "3.10" and sys_platform == "darwin"'
     )
     contradiction = parse_marker('os_name == "nt"') & parse_marker('os_name == "posix"')
     assert contradiction.is_empty()
