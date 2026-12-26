@@ -251,8 +251,7 @@ class Platform:
         elif isinstance(
             os_, (os.FreeBsd, os.NetBsd, os.OpenBsd, os.Dragonfly, os.Haiku)
         ):
-            release = os_.release.replace(".", "_").replace("-", "_")
-            platform_tags.append(f"{str(os_).lower()}_{release}_{arch}")
+            platform_tags.append(str(self).lower().replace(".", "_").replace("-", "_"))
         elif isinstance(os_, os.Illumos):
             # See https://github.com/python/cpython/blob/46c8d915715aa2bd4d697482aa051fe974d440e1/Lib/sysconfig.py#L722-L730
             try:
