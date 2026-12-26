@@ -126,6 +126,13 @@ class Platform:
             if version_arch.startswith("x86_64"):
                 architecture = "x86_64"
 
+        if operating_system == "linux" and struct.calcsize("P") == 4:
+            # A 32-bit Python on a 64-bit kernel, for example in an i386 container
+            # or on 32-bit Raspberry Pi OS, reports the architecture of the kernel.
+            architecture = {"x86_64": "i686", "aarch64": "armv7l"}.get(
+                architecture, architecture
+            )
+
         if operating_system == "linux":
             from packaging._manylinux import _get_glibc_version
             from packaging._musllinux import _get_musl_version
@@ -191,26 +198,28 @@ class Platform:
         os_ = self.os
         arch = self.arch
         platform_tags: list[str] = []
+        # Wheels for 32-bit x86 are tagged `i686` on Linux
+        linux_arch = "i686" if arch == Arch.X86 else str(arch)
         if isinstance(os_, os.Manylinux):
             if (min_minor := arch.get_minimum_manylinux_minor()) is not None:
                 for minor in range(os_.minor, min_minor - 1, -1):
-                    platform_tags.append(f"manylinux_{os_.major}_{minor}_{arch}")
+                    platform_tags.append(f"manylinux_{os_.major}_{minor}_{linux_arch}")
                     # Support legacy manylinux tags with lower priority
                     # <https://peps.python.org/pep-0600/#legacy-manylinux-tags>
                     if minor == 12:
-                        platform_tags.append(f"manylinux2010_{arch}")
+                        platform_tags.append(f"manylinux2010_{linux_arch}")
                     if minor == 17:
-                        platform_tags.append(f"manylinux2014_{arch}")
+                        platform_tags.append(f"manylinux2014_{linux_arch}")
                     if minor == 5:
-                        platform_tags.append(f"manylinux1_{arch}")
+                        platform_tags.append(f"manylinux1_{linux_arch}")
             # Non-manylinux is lowest priority
             # <https://github.com/pypa/packaging/blob/fd4f11139d1c884a637be8aa26bb60a31fbc9411/packaging/tags.py#L444>
-            platform_tags.append(f"linux_{arch}")
+            platform_tags.append(f"linux_{linux_arch}")
         elif isinstance(os_, os.Musllinux):
-            platform_tags.append(f"linux_{arch}")
+            platform_tags.append(f"linux_{linux_arch}")
             for minor in range(1, os_.minor + 1):
                 # musl 1.1 is the lowest supported version in musllinux
-                platform_tags.append(f"musllinux_{os_.major}_{minor}_{arch}")
+                platform_tags.append(f"musllinux_{os_.major}_{minor}_{linux_arch}")
         elif isinstance(os_, os.Macos) and arch == Arch.X86_64:
             if os_.major == 10:
                 for minor in range(os_.minor, 3, -1):
@@ -292,6 +301,8 @@ class Platform:
             return "arm64"
         if isinstance(self.os, os.Windows) and self.arch == Arch.X86_64:
             return "AMD64"
+        if isinstance(self.os, (os.Manylinux, os.Musllinux)) and self.arch == Arch.X86:
+            return "i686"
         return str(self.arch)
 
     @cached_property
@@ -350,6 +361,7 @@ class Arch(Enum):
             Arch.Powerpc64Le,
             Arch.S390X,
             Arch.RISCV64,
+            Arch.LoongArch64,
         ]:
             return 17
         elif self in [Arch.X86, Arch.X86_64]:
@@ -379,4 +391,7 @@ class Arch(Enum):
             return cls.X86_64
         if arch == "arm64":
             return cls.Aarch64
+        if arch == "armv8l":
+            # 32-bit userland on an ARMv8 CPU, which runs the armv7l wheels
+            return cls.Armv7L
         return cls(arch)
