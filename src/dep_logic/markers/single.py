@@ -141,9 +141,14 @@ class MarkerExpression(SingleMarker):
                 return None
             pkg_spec = next(iter(pkg_specs))
             pkg_version = pkg_spec.version
+            # Appending zeros is only safe when it doesn't change the meaning:
+            # `~=3.11` allows 3.12 while `~=3.11.0` doesn't, and `3.*` can't be padded.
             if (
-                dot_num := pkg_version.count(".")
-            ) < 2 and name == "python_full_version":
+                name == "python_full_version"
+                and pkg_spec.operator != "~="
+                and not pkg_version.endswith(".*")
+                and (dot_num := pkg_version.count(".")) < 2
+            ):
                 for _ in range(2 - dot_num):
                     pkg_version += ".0"
             return MarkerExpression(
