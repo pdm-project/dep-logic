@@ -1,6 +1,7 @@
 import pytest
 
 from dep_logic.markers import MarkerUnion, MultiMarker, parse_marker
+from dep_logic.markers.any import AnyMarker
 from dep_logic.markers.empty import EmptyMarker
 from dep_logic.utils import union
 
@@ -804,3 +805,24 @@ def test_merging_python_version_and_python_full_version(
 
     union = parse_marker(m) | parse_marker(m2)
     assert str(union) == expected_union
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        'os_name == "nt" and python_version >= "3.10"',
+        'os_name == "nt" or python_version >= "3.10"',
+    ],
+)
+def test_compound_marker_with_any_and_empty(marker: str) -> None:
+    m = parse_marker(marker)
+    any_marker, empty = AnyMarker(), EmptyMarker()
+
+    assert m | empty is m
+    assert empty | m is m
+    assert m & any_marker is m
+    assert any_marker & m is m
+    assert m & empty is empty
+    assert empty & m is empty
+    assert m | any_marker is any_marker
+    assert any_marker | m is any_marker

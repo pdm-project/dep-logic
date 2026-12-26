@@ -86,10 +86,15 @@ class MultiMarker(BaseMarker):
     def __and__(self, other: Any) -> BaseMarker:
         if not isinstance(other, BaseMarker):
             return NotImplemented
+        # Any and empty markers know the result, let their reflected method return it
+        if isinstance(other, (AnyMarker, EmptyMarker)):
+            return NotImplemented
         return intersection(self, other)
 
     def __or__(self, other: Any) -> BaseMarker:
         if not isinstance(other, BaseMarker):
+            return NotImplemented
+        if isinstance(other, (AnyMarker, EmptyMarker)):
             return NotImplemented
         return union(self, other)
 
