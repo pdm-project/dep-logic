@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 import functools
-import itertools
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from collections.abc import Set as AbstractSet
-from typing import TYPE_CHECKING, Protocol, TypeVar
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar, overload
 
 _prefix_regex = re.compile(r"^([0-9]+)((?:a|b|c|rc)[0-9]+)$")
 
@@ -35,9 +34,7 @@ def version_split(version: str) -> list[str]:
 
 
 def is_not_suffix(segment: str) -> bool:
-    return not any(
-        segment.startswith(prefix) for prefix in ("dev", "a", "b", "rc", "post")
-    )
+    return not segment.startswith(("dev", "a", "b", "rc", "post"))
 
 
 def flatten_items(items: Iterable[T], flatten_cls: type[Iterable[T]]) -> list[T]:
@@ -68,19 +65,41 @@ def pad_zeros(parts: list[int], to_length: int) -> list[int]:
     return parts + [0] * (to_length - len(parts))
 
 
+def _distribute(groups: Iterable[Sequence[T]]) -> Iterable[Sequence[T]]:
+    """Distribute one normal form over the other, skipping redundant terms.
+
+    This is `itertools.product(*groups)`, except that a term already containing an
+    item of the next group is kept as is. Extending it with the other items would only
+    give terms implied by it, since `a or (a and b)` and `a and (a or b)` are both just
+    `a`. Groups often share items, so the plain product is needlessly huge.
+    """
+    # Use dict for deterministic order
+    terms: dict[frozenset[T], tuple[T, ...]] = {frozenset(): ()}
+    for group in groups:
+        expanded: dict[frozenset[T], tuple[T, ...]] = {}
+        for key, term in terms.items():
+            if key.isdisjoint(group):
+                for item in group:
+                    expanded.setdefault(key | {item}, (*term, item))
+            else:
+                expanded.setdefault(key, term)
+        terms = expanded
+    return terms.values()
+
+
 @functools.cache
 def cnf(marker: BaseMarker) -> BaseMarker:
+    """Transforms the marker into CNF (conjunctive normal form)."""
     from dep_logic.markers.multi import MultiMarker
     from dep_logic.markers.union import MarkerUnion
 
-    """Transforms the marker into CNF (conjunctive normal form)."""
     if isinstance(marker, MarkerUnion):
         cnf_markers = [cnf(m) for m in marker.markers]
         sub_marker_lists = [
             m.markers if isinstance(m, MultiMarker) else [m] for m in cnf_markers
         ]
         return MultiMarker.of(
-            *[MarkerUnion.of(*c) for c in itertools.product(*sub_marker_lists)]
+            *[MarkerUnion.of(*c) for c in _distribute(sub_marker_lists)]
         )
 
     if isinstance(marker, MultiMarker):
@@ -101,7 +120,7 @@ def dnf(marker: BaseMarker) -> BaseMarker:
             m.markers if isinstance(m, MarkerUnion) else [m] for m in dnf_markers
         ]
         return MarkerUnion.of(
-            *[MultiMarker.of(*c) for c in itertools.product(*sub_marker_lists)]
+            *[MultiMarker.of(*c) for c in _distribute(sub_marker_lists)]
         )
 
     if isinstance(marker, MarkerUnion):
@@ -160,11 +179,7 @@ def get_reflect_op(op: str) -> str:
 
 class OrderedSet(AbstractSet[T]):
     def __init__(self, iterable: Iterable[T]) -> None:
-        self._data: list[T] = []
-        for item in iterable:
-            if item in self._data:
-                continue
-            self._data.append(item)
+        self._data: dict[T, None] = dict.fromkeys(iterable)
 
     def __hash__(self) -> int:
         return self._hash()
@@ -179,7 +194,22 @@ class OrderedSet(AbstractSet[T]):
         return len(self._data)
 
     def peek(self) -> T:
-        return self._data[0]
+        return next(iter(self._data))
+
+    if TYPE_CHECKING:
+        S = TypeVar("S", bound=Ident)
+
+        def __sub__(self, other: AbstractSet[Any]) -> OrderedSet[T]: ...
+
+        def __and__(self, other: AbstractSet[Any]) -> OrderedSet[T]: ...
+
+        @overload
+        def __or__(self, other: AbstractSet[T]) -> OrderedSet[T]: ...
+
+        @overload
+        def __or__(self, other: AbstractSet[S]) -> OrderedSet[T | S]: ...
+
+        def __or__(self, other: AbstractSet[Any]) -> OrderedSet[Any]: ...
 
 
 def normalize_name(name: str) -> str:

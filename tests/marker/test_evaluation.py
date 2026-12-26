@@ -54,6 +54,24 @@ def test_evaluates(
 
 
 @pytest.mark.parametrize(
+    ("op", "expected_312", "expected_308"),
+    [
+        ("<", True, False),
+        ("<=", True, False),
+        (">", False, True),
+        (">=", False, True),
+    ],
+)
+def test_evaluates_reversed_version_comparison(
+    op: str, expected_312: bool, expected_308: bool
+) -> None:
+    marker = parse_marker(f'"3.10" {op} python_version')
+
+    assert marker.evaluate({"python_version": "3.12"}) == expected_312
+    assert marker.evaluate({"python_version": "3.8"}) == expected_308
+
+
+@pytest.mark.parametrize(
     ("marker_string", "environment", "expected"),
     [
         (f"os.name == '{os.name}'", None, True),
@@ -200,3 +218,43 @@ def test_extras_and_dependency_groups_disallowed(variable: str) -> None:
 
     with pytest.raises(KeyError):
         marker.evaluate(context="requirement")
+
+
+@pytest.mark.parametrize(
+    ("marker", "expected", "allowed", "excluded"),
+    [
+        (
+            'python_full_version >= "3.11" and python_full_version < "4.0"',
+            'python_full_version ~= "3.11"',
+            ["3.11.0", "3.12.1"],
+            ["3.10.9", "4.0.0"],
+        ),
+        (
+            'python_version >= "3.11" and python_full_version < "4.0"',
+            'python_full_version ~= "3.11"',
+            ["3.11.0", "3.12.1"],
+            ["3.10.9", "4.0.0"],
+        ),
+        (
+            'python_full_version < "3.0" or python_full_version >= "4.0"',
+            'python_full_version != "3.*"',
+            ["2.7.18", "4.0.0"],
+            ["3.0.0", "3.12.1"],
+        ),
+    ],
+)
+def test_merged_full_version_keeps_specifier_precision(
+    marker: str, expected: str, allowed: list[str], excluded: list[str]
+) -> None:
+    merged = parse_marker(marker)
+
+    assert str(merged) == expected
+    for version, matches in [
+        *((v, True) for v in allowed),
+        *((v, False) for v in excluded),
+    ]:
+        environment: dict[str, str | set[str]] = {
+            "python_version": version.rpartition(".")[0],
+            "python_full_version": version,
+        }
+        assert merged.evaluate(environment) is matches

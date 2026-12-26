@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import itertools
-import typing as t
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
+from typing import Any, cast
 
 from packaging.specifiers import SpecifierSet
 
@@ -36,54 +37,32 @@ class UnionSpecifier(VersionSpecifier):
         left, right, *rest = self.ranges
         if rest:
             return None
+        if (exclusion := _gap_exclusion(left, right)) is None:
+            return None
+        return _with_outer_bounds(left, [exclusion], right)
 
-        def with_outer_bounds(exclusion: str) -> str:
-            parts: list[str] = []
-            if left.min is not None:
-                parts.append(f"{'>=' if left.include_min else '>'}{left.min}")
-            parts.append(exclusion)
-            if right.max is not None:
-                parts.append(f"{'<=' if right.include_max else '<'}{right.max}")
-            return ",".join(parts)
-
-        if (
-            left.max == right.min
-            and left.max is not None
-            and not left.include_max
-            and not right.include_min
-        ):
-            # [lower, version) | (version, upper] => lower, != version, upper
-            return with_outer_bounds(f"!={left.max}")
-
-        if (
-            not left.include_max
-            and right.include_min
-            and left.max is not None
-            and right.min is not None
-        ):
-            # (-inf, X.Y.0) | [X.Y+1.0, inf) => != X.Y.*
-            if left.max.is_prerelease or right.min.is_prerelease:
-                return None
-            left_stable = [left.max.epoch, *left.max.release]
-            right_stable = [right.min.epoch, *right.min.release]
-            max_length = max(len(left_stable), len(right_stable))
-            left_stable = pad_zeros(left_stable, max_length)
-            right_stable = pad_zeros(right_stable, max_length)
-            first_different = first_different_index(left_stable, right_stable)
-            if (
-                first_different > 0
-                and right_stable[first_different] - left_stable[first_different] == 1
-                and set(
-                    left_stable[first_different + 1 :]
-                    + right_stable[first_different + 1 :]
+    @cached_property
+    def _segments(self) -> tuple[SpecifierSet, ...]:
+        """Group the ranges into PEP 440 specifier sets, joining ranges separated
+        by a gap that can be expressed as an exclusion(`!=V` or `!=V.*`).
+        """
+        if self.simplified is not None:
+            return (SpecifierSet(self.simplified),)
+        segments: list[SpecifierSet] = []
+        first = self.ranges[0]
+        exclusions: list[str] = []
+        for left, right in itertools.pairwise(self.ranges):
+            if (exclusion := _gap_exclusion(left, right)) is not None:
+                exclusions.append(exclusion)
+            else:
+                segments.append(
+                    SpecifierSet(_with_outer_bounds(first, exclusions, left))
                 )
-                == {0}
-            ):
-                epoch = "" if left.max.epoch == 0 else f"{left.max.epoch}!"
-                version = ".".join(map(str, left.max.release[:first_different])) + ".*"
-                return with_outer_bounds(f"!={epoch}{version}")
-
-        return None
+                first, exclusions = right, []
+        segments.append(
+            SpecifierSet(_with_outer_bounds(first, exclusions, self.ranges[-1]))
+        )
+        return tuple(segments)
 
     def __str__(self) -> str:
         if self._simplified_form is not None:
@@ -91,7 +70,9 @@ class UnionSpecifier(VersionSpecifier):
         return "||".join(map(str, self.ranges))
 
     @staticmethod
-    def _from_ranges(ranges: t.Sequence[RangeSpecifier]) -> BaseSpecifier:
+    def _from_ranges(
+        ranges: Sequence[RangeSpecifier],
+    ) -> EmptySpecifier | RangeSpecifier | UnionSpecifier:
         if (ranges_number := len(ranges)) == 0:
             return EmptySpecifier()
         elif ranges_number == 1:
@@ -105,17 +86,18 @@ class UnionSpecifier(VersionSpecifier):
     def contains(
         self, version: UnparsedVersion, prereleases: bool | None = None
     ) -> bool:
-        return any(
-            specifier.contains(version, prereleases) for specifier in self.ranges
-        )
+        # Exclusions like `!=1.0` are stored as `<1.0 || >1.0`, but PEP 440
+        # exclusive comparisons also reject pre/post-releases of the boundary
+        # version, so evaluate the equivalent `!=` form instead of each range.
+        return any(segment.contains(version, prereleases) for segment in self._segments)
 
-    def __invert__(self) -> BaseSpecifier:
+    def __invert__(self) -> EmptySpecifier | RangeSpecifier | UnionSpecifier:
         to_union: list[RangeSpecifier] = []
         if (first := self.ranges[0]).min is not None:
             to_union.append(
                 RangeSpecifier(max=first.min, include_max=not first.include_min)
             )
-        for a, b in zip(self.ranges, self.ranges[1:]):
+        for a, b in itertools.pairwise(self.ranges):
             to_union.append(
                 RangeSpecifier(
                     min=a.max,
@@ -130,7 +112,7 @@ class UnionSpecifier(VersionSpecifier):
             )
         return self._from_ranges(to_union)
 
-    def __and__(self, other: t.Any) -> BaseSpecifier:
+    def __and__(self, other: Any) -> BaseSpecifier:
         if isinstance(other, RangeSpecifier):
             if other.is_any():
                 return self
@@ -153,7 +135,7 @@ class UnionSpecifier(VersionSpecifier):
 
     __rand__ = __and__
 
-    def __or__(self, other: t.Any) -> BaseSpecifier:
+    def __or__(self, other: Any) -> BaseSpecifier:
         if isinstance(other, RangeSpecifier):
             if other.is_any():
                 return other
@@ -161,7 +143,7 @@ class UnionSpecifier(VersionSpecifier):
             ranges = iter(self.ranges)
             for range in ranges:
                 if range.can_combine(other):
-                    other = t.cast(RangeSpecifier, other | range)
+                    other = cast(RangeSpecifier, other | range)
                 elif other.allows_lower(range):
                     # all following ranges are higher than the input, quit the loop
                     # and copy the rest ranges.
@@ -176,7 +158,7 @@ class UnionSpecifier(VersionSpecifier):
                 new_ranges.append(other)
             return self._from_ranges(new_ranges)
         elif isinstance(other, UnionSpecifier):
-            result = self
+            result: BaseSpecifier = self
             for range in other.ranges:
                 result = result | range
             return result
@@ -184,3 +166,62 @@ class UnionSpecifier(VersionSpecifier):
             return NotImplemented
 
     __ror__ = __or__
+
+
+def _with_outer_bounds(
+    left: RangeSpecifier, exclusions: list[str], right: RangeSpecifier
+) -> str:
+    parts: list[str] = []
+    if left.min is not None:
+        parts.append(f"{'>=' if left.include_min else '>'}{left.min}")
+    parts.extend(exclusions)
+    if right.max is not None:
+        parts.append(f"{'<=' if right.include_max else '<'}{right.max}")
+    return ",".join(parts)
+
+
+def _gap_exclusion(left: RangeSpecifier, right: RangeSpecifier) -> str | None:
+    """Return the exclusion specifier describing the gap between two adjacent
+    ranges, or None if it can't be expressed as one.
+    """
+    if (
+        left.max == right.min
+        and left.max is not None
+        and not left.include_max
+        and not right.include_min
+    ):
+        # [lower, version) | (version, upper] => lower, != version, upper
+        return f"!={left.max}"
+
+    if (
+        not left.include_max
+        and right.include_min
+        and left.max is not None
+        and right.min is not None
+    ):
+        # (-inf, X.Y.0) | [X.Y+1.0, inf) => != X.Y.*
+        if (
+            left.max.is_prerelease
+            or right.min.is_prerelease
+            or left.max.is_postrelease
+            or right.min.is_postrelease
+        ):
+            return None
+        left_stable = [left.max.epoch, *left.max.release]
+        right_stable = [right.min.epoch, *right.min.release]
+        max_length = max(len(left_stable), len(right_stable))
+        left_stable = pad_zeros(left_stable, max_length)
+        right_stable = pad_zeros(right_stable, max_length)
+        first_different = first_different_index(left_stable, right_stable)
+        if (
+            first_different > 0
+            and right_stable[first_different] - left_stable[first_different] == 1
+            and set(
+                left_stable[first_different + 1 :] + right_stable[first_different + 1 :]
+            )
+            == {0}
+        ):
+            epoch = "" if left.max.epoch == 0 else f"{left.max.epoch}!"
+            version = ".".join(map(str, left.max.release[:first_different])) + ".*"
+            return f"!={epoch}{version}"
+    return None

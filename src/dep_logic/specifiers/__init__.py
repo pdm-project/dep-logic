@@ -29,6 +29,13 @@ def from_specifierset(spec: SpecifierSet) -> VersionSpecifier:
     )
 
 
+def _increment_version_part(part: str) -> str:
+    epoch, separator, release = part.partition("!")
+    if separator:
+        return f"{epoch}!{int(release) + 1}"
+    return str(int(part) + 1)
+
+
 def _from_pkg_specifier(spec: Specifier) -> VersionSpecifier:
     version = spec.version
     min: Version | None = None
@@ -52,7 +59,7 @@ def _from_pkg_specifier(spec: Specifier) -> VersionSpecifier:
                 itertools.takewhile(lambda x: x != "*", version_split(version))
             )
             min = Version(".".join([*version_parts, "0"]))
-            version_parts[-1] = str(int(version_parts[-1]) + 1)
+            version_parts[-1] = _increment_version_part(version_parts[-1])
             max = Version(".".join([*version_parts, "0"]))
             include_min = True
             include_max = False
@@ -61,7 +68,7 @@ def _from_pkg_specifier(spec: Specifier) -> VersionSpecifier:
         version_parts = list(
             itertools.takewhile(is_not_suffix, version_split(version))
         )[:-1]
-        version_parts[-1] = str(int(version_parts[-1]) + 1)
+        version_parts[-1] = _increment_version_part(version_parts[-1])
         max = Version(".".join([*version_parts, "0"]))
         include_min = True
         include_max = False
@@ -80,7 +87,7 @@ def _from_pkg_specifier(spec: Specifier) -> VersionSpecifier:
                 itertools.takewhile(lambda x: x != "*", version_split(version))
             )
             left = Version(".".join([*version_parts, "0"]))
-            version_parts[-1] = str(int(version_parts[-1]) + 1)
+            version_parts[-1] = _increment_version_part(version_parts[-1])
             right = Version(".".join([*version_parts, "0"]))
             return UnionSpecifier(
                 (

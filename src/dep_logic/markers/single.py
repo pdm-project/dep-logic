@@ -1,10 +1,11 @@
+# Modified December 2026: preserve implementation-version comparison direction.
 from __future__ import annotations
 
 import functools
 import operator
 import typing as t
 from abc import abstractmethod
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 
 from packaging.markers import default_environment
 from packaging.specifiers import InvalidSpecifier, Specifier
@@ -95,18 +96,37 @@ class SingleMarker(BaseMarker):
         raise NotImplementedError
 
 
-@dataclass(unsafe_hash=True, slots=True, repr=False)
+@dataclass(eq=False, slots=True, repr=False)
 class MarkerExpression(SingleMarker):
     name: str
     op: str
     value: str
-    reversed: bool = field(default=False, compare=False, hash=False)
-    _specifier: BaseSpecifier | None = field(default=None, compare=False, hash=False)
-    _version_reversed: bool = field(init=False)
+    reversed: bool = False
+    _specifier: BaseSpecifier | None = None
 
-    def __post_init__(self) -> None:
-        # Local-version matching is directional, including in cached operations.
-        self._version_reversed = self.name == "implementation_version" and self.reversed
+    @property
+    def is_containment(self) -> bool:
+        """Whether the marker is like `"value" in name`. Unlike comparisons, it isn't
+        equivalent to the marker with the operands swapped.
+        """
+        return self.reversed and self.op in ("in", "not in")
+
+    def _key(self) -> tuple[str, str, str, bool]:
+        return (
+            self.name,
+            self.op,
+            self.value,
+            self.is_containment
+            or (self.name == "implementation_version" and self.reversed),
+        )
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, MarkerExpression):
+            return NotImplemented
+        return self._key() == other._key()
+
+    def __hash__(self) -> int:
+        return hash(self._key())
 
     @property
     def specifier(self) -> BaseSpecifier:
@@ -128,9 +148,14 @@ class MarkerExpression(SingleMarker):
                 return None
             pkg_spec = next(iter(pkg_specs))
             pkg_version = pkg_spec.version
+            # Appending zeros is only safe when it doesn't change the meaning:
+            # `~=3.11` allows 3.12 while `~=3.11.0` doesn't, and `3.*` can't be padded.
             if (
-                dot_num := pkg_version.count(".")
-            ) < 2 and name == "python_full_version":
+                name == "python_full_version"
+                and pkg_spec.operator != "~="
+                and not pkg_version.endswith(".*")
+                and (dot_num := pkg_version.count(".")) < 2
+            ):
                 for _ in range(2 - dot_num):
                     pkg_version += ".0"
             return MarkerExpression(
@@ -144,13 +169,16 @@ class MarkerExpression(SingleMarker):
     def _get_specifier(self) -> BaseSpecifier:
         from dep_logic.specifiers import parse_version_specifier
 
+        if self.is_containment:
+            op = "contains" if self.op == "in" else "not contains"
+            return GenericSpecifier(op, self.value)
         if self.name not in self._VERSION_LIKE_MARKER_NAME:
             return GenericSpecifier(self.op, self.value)
         if self.op in ("in", "not in"):
             versions: list[str] = []
             op, glue = ("==", "||") if self.op == "in" else ("!=", ",")
-            for part in self.value.split(","):
-                splitted = part.strip().split(".")
+            for part in self.value.replace(",", " ").split():
+                splitted = part.split(".")
                 if part_num := len(splitted) < 3:
                     if self.name == "python_version":
                         splitted.append("*")
@@ -209,8 +237,8 @@ class MarkerExpression(SingleMarker):
             lhs, rhs = self.value, target
             oper = _operators.get(get_reflect_op(self.op))
         else:
+            assert isinstance(target, str)
             lhs, rhs = target, self.value
-            assert isinstance(lhs, str)
             oper = _operators.get(self.op)
         if self.name in MARKERS_ALLOWING_SET:
             lhs = normalize_name(lhs)
@@ -219,8 +247,9 @@ class MarkerExpression(SingleMarker):
             else:
                 rhs = normalize_name(rhs)
         if isinstance(rhs, str):
+            spec_op = get_reflect_op(self.op) if self.reversed else self.op
             try:
-                spec = Specifier(f"{self.op}{rhs}")
+                spec = Specifier(f"{spec_op}{rhs}")
             except InvalidSpecifier:
                 pass
             else:
@@ -239,7 +268,7 @@ class MarkerExpression(SingleMarker):
 
 @dataclass(frozen=True, unsafe_hash=True, slots=True, repr=False)
 class EqualityMarkerUnion(SingleMarker):
-    name: str
+    name: str  # ty:ignore[incompatible-attribute-override]
     values: OrderedSet[str]
 
     def __str__(self) -> str:
@@ -272,7 +301,7 @@ class EqualityMarkerUnion(SingleMarker):
             return self.replace(new_values)
         elif isinstance(other, EqualityMarkerUnion):
             new_values = self.values & other.values
-            return self.replace(t.cast(OrderedSet, new_values))
+            return self.replace(new_values)
         else:
             # intersection with InequalityMarkerUnion will be handled in the other class
             return NotImplemented
@@ -314,7 +343,7 @@ class EqualityMarkerUnion(SingleMarker):
 
 @dataclass(frozen=True, unsafe_hash=True, slots=True, repr=False)
 class InequalityMultiMarker(SingleMarker):
-    name: str
+    name: str  # ty:ignore[incompatible-attribute-override]
     values: OrderedSet[str]
 
     def __str__(self) -> str:
@@ -357,7 +386,7 @@ class InequalityMultiMarker(SingleMarker):
                 return MultiMarker(self, other)
         elif isinstance(other, EqualityMarkerUnion):
             new_values = other.values - self.values
-            return other.replace(t.cast(OrderedSet, new_values))
+            return other.replace(new_values)
         else:
             assert isinstance(other, InequalityMultiMarker)
             return replace(self, values=self.values | other.values)
@@ -378,11 +407,11 @@ class InequalityMultiMarker(SingleMarker):
             return self.replace(new_values)
         elif isinstance(other, EqualityMarkerUnion):
             new_values = self.values - other.values
-            return self.replace(t.cast(OrderedSet, new_values))
+            return self.replace(new_values)
         else:
             assert isinstance(other, InequalityMultiMarker)
             new_values = self.values & other.values
-            return self.replace(t.cast(OrderedSet, new_values))
+            return self.replace(new_values)
 
     __rand__ = __and__
     __ror__ = __or__
@@ -421,10 +450,18 @@ def _merge_single_markers(
     from dep_logic.markers.multi import MultiMarker
     from dep_logic.markers.union import MarkerUnion
 
-    if {marker1.name, marker2.name} == PYTHON_VERSION_MARKERS:
+    has_containment = marker1.is_containment or marker2.is_containment
+    if {marker1.name, marker2.name} == PYTHON_VERSION_MARKERS and not has_containment:
         return _merge_python_version_single_markers(marker1, marker2, merge_class)
 
     if marker1.name != marker2.name:
+        return None
+
+    if (
+        marker1.is_containment != marker2.is_containment
+        and marker1.name in SingleMarker._VERSION_LIKE_MARKER_NAME
+    ):
+        # Substring matching can't be combined with version comparison
         return None
 
     # "extra" is special because it can have multiple values at the same time.

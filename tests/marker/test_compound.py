@@ -787,3 +787,25 @@ def test_merging_python_version_and_python_full_version(
 
     union = parse_marker(m) | parse_marker(m2)
     assert str(union) == expected_union
+
+
+def test_union_of_many_variables_does_not_explode() -> None:
+    # The union has 14 clauses of up to 4 markers in CNF, whose plain product
+    # has more than 150 million terms.
+    m1 = parse_marker(
+        '(python_version >= "3.7" and sys_platform == "win32"'
+        ' and python_full_version != "3.11.0") or implementation_name == "cpython"'
+        ' or (extra != "a" and os_name != "posix")'
+    )
+    m2 = parse_marker(
+        'platform_machine != "arm64" and sys_platform == "darwin"'
+        ' and python_full_version != "3.10.2"'
+    )
+
+    assert str(m1 | m2) == (
+        'python_version >= "3.7" and sys_platform == "win32"'
+        ' and python_full_version != "3.11.0" or implementation_name == "cpython"'
+        ' or extra != "a" and os_name != "posix"'
+        ' or platform_machine != "arm64" and sys_platform == "darwin"'
+        ' and python_full_version != "3.10.2"'
+    )
