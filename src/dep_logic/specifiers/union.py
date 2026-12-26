@@ -222,6 +222,8 @@ def _gap_exclusion(left: RangeSpecifier, right: RangeSpecifier) -> str | None:
             == {0}
         ):
             epoch = "" if left.max.epoch == 0 else f"{left.max.epoch}!"
-            version = ".".join(map(str, left.max.release[:first_different])) + ".*"
+            # use the padded release: <3.8 | >=3.8.1 => != 3.8.0.*
+            release = left_stable[1 : first_different + 1]
+            version = ".".join(map(str, release)) + ".*"
             return f"!={epoch}{version}"
     return None
