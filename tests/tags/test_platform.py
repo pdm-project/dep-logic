@@ -333,12 +333,21 @@ def test_platform_tags_linux_x86():
     assert tags[-3:] == ["manylinux_2_5_i686", "manylinux1_i686", "linux_i686"]
 
     tags = Platform(os.Musllinux(1, 2), Arch.X86).compatible_tags
-    assert set(tags) == {
+    assert tags == [
         "linux_i686",
-        "musllinux_1_0_i686",
-        "musllinux_1_1_i686",
         "musllinux_1_2_i686",
-    }
+        "musllinux_1_1_i686",
+        "musllinux_1_0_i686",
+    ]
+
+
+def test_x86_names():
+    assert str(Arch.X86) == "i686"
+    # The names in existing lock files stay the same
+    assert str(Platform.parse("manylinux_2_17_i686")) == "manylinux_2_17_x86"
+    windows = Platform.parse("windows_x86")
+    assert str(windows) == "windows_x86"
+    assert windows.platform_machine == "x86"
 
 
 def test_platform_tags_loongarch64():

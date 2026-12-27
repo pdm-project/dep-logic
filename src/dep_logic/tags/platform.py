@@ -98,7 +98,8 @@ class Platform:
             return "windows_amd64"
         if isinstance(self.os, (os.Macos, os.Windows)) and self.arch == Arch.Aarch64:
             return f"{self.os}_arm64"
-        return f"{self.os}_{self.arch}"
+        # Not `str(self.arch)`: keep `x86` in the names that lock files contain
+        return f"{self.os}_{self.arch.value}"
 
     @classmethod
     def current(cls) -> Self:
@@ -198,28 +199,26 @@ class Platform:
         os_ = self.os
         arch = self.arch
         platform_tags: list[str] = []
-        # Wheels for 32-bit x86 are tagged `i686` on Linux
-        linux_arch = "i686" if arch == Arch.X86 else str(arch)
         if isinstance(os_, os.Manylinux):
             if (min_minor := arch.get_minimum_manylinux_minor()) is not None:
                 for minor in range(os_.minor, min_minor - 1, -1):
-                    platform_tags.append(f"manylinux_{os_.major}_{minor}_{linux_arch}")
+                    platform_tags.append(f"manylinux_{os_.major}_{minor}_{arch}")
                     # Support legacy manylinux tags with lower priority
                     # <https://peps.python.org/pep-0600/#legacy-manylinux-tags>
                     if minor == 12:
-                        platform_tags.append(f"manylinux2010_{linux_arch}")
+                        platform_tags.append(f"manylinux2010_{arch}")
                     if minor == 17:
-                        platform_tags.append(f"manylinux2014_{linux_arch}")
+                        platform_tags.append(f"manylinux2014_{arch}")
                     if minor == 5:
-                        platform_tags.append(f"manylinux1_{linux_arch}")
+                        platform_tags.append(f"manylinux1_{arch}")
             # Non-manylinux is lowest priority
             # <https://github.com/pypa/packaging/blob/fd4f11139d1c884a637be8aa26bb60a31fbc9411/packaging/tags.py#L444>
-            platform_tags.append(f"linux_{linux_arch}")
+            platform_tags.append(f"linux_{arch}")
         elif isinstance(os_, os.Musllinux):
-            platform_tags.append(f"linux_{linux_arch}")
+            platform_tags.append(f"linux_{arch}")
             # Prefer the runtime's minor version, then fall back to older ones.
             for minor in range(os_.minor, -1, -1):
-                platform_tags.append(f"musllinux_{os_.major}_{minor}_{linux_arch}")
+                platform_tags.append(f"musllinux_{os_.major}_{minor}_{arch}")
         elif isinstance(os_, os.Macos) and arch == Arch.X86_64:
             if os_.major == 10:
                 for minor in range(os_.minor, 3, -1):
@@ -301,8 +300,8 @@ class Platform:
             return "arm64"
         if isinstance(self.os, os.Windows) and self.arch == Arch.X86_64:
             return "AMD64"
-        if isinstance(self.os, (os.Manylinux, os.Musllinux)) and self.arch == Arch.X86:
-            return "i686"
+        if isinstance(self.os, os.Windows):
+            return self.arch.value
         return str(self.arch)
 
     @cached_property
@@ -351,7 +350,8 @@ class Arch(Enum):
     LoongArch64 = "loongarch64"
 
     def __str__(self) -> str:
-        return self.value
+        # Linux reports 32-bit x86 as `i686`, and wheels are tagged like that
+        return "i686" if self == Arch.X86 else self.value
 
     def get_minimum_manylinux_minor(self) -> int | None:
         if self in [
