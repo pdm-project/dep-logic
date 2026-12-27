@@ -142,11 +142,11 @@ class MarkerExpression(SingleMarker):
             pkg_spec = next(iter(pkg_specs))
             pkg_version = pkg_spec.version
             # Appending zeros is only safe when it doesn't change the meaning:
-            # `~=3.11` allows 3.12 while `~=3.11.0` doesn't, and `3.*` can't be padded.
+            # `~=3.11` allows 3.12 while `~=3.11.0` doesn't, and `3.*` and `3.9rc1` can't be padded.
             if (
                 name == "python_full_version"
                 and pkg_spec.operator != "~="
-                and not pkg_version.endswith(".*")
+                and pkg_version.replace(".", "").isdigit()
                 and (dot_num := pkg_version.count(".")) < 2
             ):
                 for _ in range(2 - dot_num):
@@ -515,19 +515,25 @@ def _normalize_python_version_specifier(marker: MarkerExpression) -> BaseSpecifi
     if op in ("in", "not in"):
         # skip this case, so in the following code value must be a dotted version string
         return marker.specifier
+    if op in ("<", "<=", ">", ">="):
+        try:
+            pkg_spec = Specifier(f"{op}{value}")
+        except InvalidSpecifier:
+            return marker.specifier
+        # python_version is only X.Y, so both > '3.7' and >= '3.7.1' are equal to
+        # python_full_version >= '3.8'
+        ver = Version(pkg_spec.version)
+        includes_xy = pkg_spec.contains(f"{ver.major}.{ver.minor}")
+        if op in (">", ">="):
+            minor = ver.minor if includes_xy else ver.minor + 1
+            return parse_version_specifier(f">={ver.major}.{minor}")
+        minor = ver.minor + 1 if includes_xy else ver.minor
+        return parse_version_specifier(f"<{ver.major}.{minor}")
     splitted = [p.strip() for p in value.split(".")]
     if len(splitted) > 2 or "*" in splitted:
         return marker.specifier
     if op in ("==", "!="):
         splitted.append("*")
-    elif op == ">":
-        # python_version > '3.7' is equal to python_full_version >= '3.8.0'
-        splitted[-1] = str(int(splitted[-1]) + 1)
-        op = ">="
-    elif op == "<=":
-        # python_version <= '3.7' is equal to python_full_version < '3.8.0'
-        splitted[-1] = str(int(splitted[-1]) + 1)
-        op = "<"
 
     spec = parse_version_specifier(f"{op}{'.'.join(splitted)}")
     return spec

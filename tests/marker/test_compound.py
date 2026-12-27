@@ -772,6 +772,10 @@ def test_intersection_avoids_combinatorial_explosion() -> None:
         ('!= "3.6"', '> "3.7.1"', '> "3.7.1"', '!= "3.6"'),
         ('!= "3.6"', '>= "3.7.1"', '>= "3.7.1"', '!= "3.6"'),
         ('!= "3.6"', '!= "3.7.1"', None, ""),
+        ('> "3"', '< "3.12.1"', None, ""),
+        ('> "3"', '!= "3.9.0"', None, ""),
+        ('<= "3.8.0"', '> "3.8"', None, ""),
+        ('> "3.8rc1"', '< "3.12.1"', None, ""),
     ],
 )
 def test_merging_python_version_and_python_full_version(
