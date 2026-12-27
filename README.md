@@ -15,10 +15,11 @@ pip install dep-logic
 
 This library requires Python 3.10 or later.
 
-Currently, it contains two sub-modules:
+The library provides these modules.
 
-- `dep_logic.specifier` - a module for parsing and calculating PEP 440 version specifiers.
+- `dep_logic.specifiers` - a module for parsing and calculating PEP 440 version specifiers.
 - `dep_logic.markers` - a module for parsing and calculating PEP 508 environment markers.
+- `dep_logic.tags` - a module for checking wheel tag compatibility using `EnvSpec`.
 
 ## What does it do?
 
