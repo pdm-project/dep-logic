@@ -105,6 +105,21 @@ def test_check_wheel_tags():
     ]
 
 
+def test_musllinux_wheel_compatibility():
+    env = EnvSpec.from_spec("==3.12", "alpine", "cpython")
+    current = env.wheel_compatibility("demo-1.0-cp312-cp312-musllinux_1_2_x86_64.whl")
+    older = env.wheel_compatibility("demo-1.0-cp312-cp312-musllinux_1_1_x86_64.whl")
+    oldest = env.wheel_compatibility("demo-1.0-cp312-cp312-musllinux_1_0_x86_64.whl")
+
+    assert current is not None
+    assert older is not None
+    assert oldest is not None
+    assert current > older > oldest
+    assert (
+        env.wheel_compatibility("demo-1.0-cp312-cp312-musllinux_1_3_x86_64.whl") is None
+    )
+
+
 @pytest.mark.parametrize(
     "left,right,expected",
     [

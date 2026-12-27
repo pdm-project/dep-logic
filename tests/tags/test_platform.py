@@ -315,7 +315,12 @@ def test_platform_tags_windows():
 
 def test_platform_tags_musl():
     tags = Platform(os.Musllinux(1, 2), Arch.Aarch64).compatible_tags
-    assert tags == ["linux_aarch64", "musllinux_1_1_aarch64", "musllinux_1_2_aarch64"]
+    assert tags == [
+        "linux_aarch64",
+        "musllinux_1_2_aarch64",
+        "musllinux_1_1_aarch64",
+        "musllinux_1_0_aarch64",
+    ]
 
 
 def test_platform_tags_linux_x86():
@@ -328,7 +333,12 @@ def test_platform_tags_linux_x86():
     assert tags[-3:] == ["manylinux_2_5_i686", "manylinux1_i686", "linux_i686"]
 
     tags = Platform(os.Musllinux(1, 2), Arch.X86).compatible_tags
-    assert set(tags) == {"linux_i686", "musllinux_1_1_i686", "musllinux_1_2_i686"}
+    assert set(tags) == {
+        "linux_i686",
+        "musllinux_1_0_i686",
+        "musllinux_1_1_i686",
+        "musllinux_1_2_i686",
+    }
 
 
 def test_platform_tags_loongarch64():

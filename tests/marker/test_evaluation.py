@@ -175,7 +175,11 @@ def test_evaluate_extra(
         (
             'platform_release >= "9.0" and platform_release < "11.0"',
             {"platform_release": "10.0"},
-        )
+        ),
+        (
+            'python_version >= "3" and python_full_version >= "3.9rc1"',
+            {"python_version": "3.12", "python_full_version": "3.12.1"},
+        ),
     ],
 )
 def test_parse_version_like_markers(
