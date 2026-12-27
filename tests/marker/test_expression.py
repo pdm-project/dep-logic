@@ -382,3 +382,42 @@ def test_reversed_containment_is_not_equal_to_plain_membership() -> None:
     assert parse_marker('"3.8" <= python_version') == parse_marker(
         'python_version >= "3.8"'
     )
+
+
+@pytest.mark.parametrize(
+    "marker1, marker2, expected_intersection, expected_union",
+    [
+        (
+            'platform_release == "4.4.0-19041-Microsoft"',
+            'platform_release >= "5"',
+            None,
+            None,
+        ),
+        ('platform_release != "a-1"', 'platform_release != "b-1"', None, "<any>"),
+        ('platform_release == "a-1"', 'platform_release == "b-1"', "<empty>", None),
+        ('platform_release == "a-1"', 'platform_release != "a-1"', "<empty>", "<any>"),
+        ('platform_release not in "a-1"', 'platform_release < "5"', None, None),
+    ],
+)
+def test_merging_platform_release_that_is_not_a_version(
+    marker1: str,
+    marker2: str,
+    expected_intersection: str | None,
+    expected_union: str | None,
+) -> None:
+    m1, m2 = parse_marker(marker1), parse_marker(marker2)
+
+    if expected_intersection is None:
+        expected_intersection = f"{marker1} and {marker2}"
+    if expected_union is None:
+        expected_union = f"{marker1} or {marker2}"
+    assert str(m1 & m2) == expected_intersection
+    assert str(m1 | m2) == expected_union.replace("<any>", "")
+
+
+def test_merging_several_platform_releases() -> None:
+    either = parse_marker('platform_release == "a-1" or platform_release == "b-1"')
+    release = 'platform_release >= "5"'
+    assert str(either | parse_marker(release)) == f"{either} or {release}"
+    both = parse_marker('platform_release != "a-1" and platform_release != "b-1"')
+    assert str(both & parse_marker(release)) == f"{both} and {release}"
