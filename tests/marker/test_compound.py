@@ -1,6 +1,7 @@
 import pytest
 
 from dep_logic.markers import MarkerUnion, MultiMarker, parse_marker
+from dep_logic.markers.any import AnyMarker
 from dep_logic.markers.empty import EmptyMarker
 from dep_logic.utils import union
 
@@ -15,6 +16,23 @@ def test_multi_marker() -> None:
         parse_marker('sys_platform == "darwin"'),
         parse_marker('implementation_name == "cpython"'),
     )
+
+
+def test_union_with_empty_marker() -> None:
+    m = parse_marker(
+        'sys_platform == "linux" and platform_machine == "arm64"'
+        ' or platform_python_implementation == "CPython"'
+        ' and platform_machine == "arm64"'
+        ' or platform_python_implementation == "CPython" and sys_platform == "darwin"'
+        ' or python_version >= "3.10" and sys_platform == "darwin"'
+    )
+    contradiction = parse_marker('os_name == "nt"') & parse_marker('os_name == "posix"')
+    assert contradiction.is_empty()
+
+    assert m | contradiction == m
+    assert contradiction | m == m
+    assert parse_marker(str(m | contradiction)) == m
+    assert (EmptyMarker() | contradiction).is_empty()
 
 
 def test_multi_marker_is_empty_is_contradictory() -> None:
@@ -787,6 +805,27 @@ def test_merging_python_version_and_python_full_version(
 
     union = parse_marker(m) | parse_marker(m2)
     assert str(union) == expected_union
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        'os_name == "nt" and python_version >= "3.10"',
+        'os_name == "nt" or python_version >= "3.10"',
+    ],
+)
+def test_compound_marker_with_any_and_empty(marker: str) -> None:
+    m = parse_marker(marker)
+    any_marker, empty = AnyMarker(), EmptyMarker()
+
+    assert m | empty is m
+    assert empty | m is m
+    assert m & any_marker is m
+    assert any_marker & m is m
+    assert m & empty is empty
+    assert empty & m is empty
+    assert m | any_marker is any_marker
+    assert any_marker | m is any_marker
 
 
 def test_union_of_many_variables_does_not_explode() -> None:
