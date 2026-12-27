@@ -208,8 +208,8 @@ class Platform:
             platform_tags.append(f"linux_{arch}")
         elif isinstance(os_, os.Musllinux):
             platform_tags.append(f"linux_{arch}")
-            for minor in range(1, os_.minor + 1):
-                # musl 1.1 is the lowest supported version in musllinux
+            # Prefer the runtime's minor version, then fall back to older ones.
+            for minor in range(os_.minor, -1, -1):
                 platform_tags.append(f"musllinux_{os_.major}_{minor}_{arch}")
         elif isinstance(os_, os.Macos) and arch == Arch.X86_64:
             if os_.major == 10:

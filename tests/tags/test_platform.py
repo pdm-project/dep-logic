@@ -315,7 +315,12 @@ def test_platform_tags_windows():
 
 def test_platform_tags_musl():
     tags = Platform(os.Musllinux(1, 2), Arch.Aarch64).compatible_tags
-    assert tags == ["linux_aarch64", "musllinux_1_1_aarch64", "musllinux_1_2_aarch64"]
+    assert tags == [
+        "linux_aarch64",
+        "musllinux_1_2_aarch64",
+        "musllinux_1_1_aarch64",
+        "musllinux_1_0_aarch64",
+    ]
 
 
 @pytest.mark.parametrize(
