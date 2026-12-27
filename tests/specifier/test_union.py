@@ -66,6 +66,22 @@ def test_simplify_union_with_outer_bounds(spec: str, expected: str) -> None:
 
 
 @pytest.mark.parametrize(
+    "spec,expected,version",
+    [
+        ("!=3.8.0.*,!=3.8", "!=3.8.0.*", "3.8.1"),
+        ("<3.7||==3.7.1.*", "!=3.7.0.*,<3.7.2.0", "3.7.1"),
+        ("!=1!3.8.0.*,!=1!3.8", "!=1!3.8.0.*", "1!3.8.1"),
+    ],
+)
+def test_simplify_union_with_short_lower_version(
+    spec: str, expected: str, version: str
+) -> None:
+    value = parse_version_specifier(spec)
+    assert str(value) == expected
+    assert value.contains(version)
+
+
+@pytest.mark.parametrize(
     "spec,parsed",
     [
         (
