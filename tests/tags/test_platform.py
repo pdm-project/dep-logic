@@ -350,6 +350,14 @@ def test_x86_names():
     assert windows.platform_machine == "x86"
 
 
+def test_arm64_platform_machine():
+    windows = Platform.parse("windows_arm64")
+    assert windows.platform_machine == "ARM64"
+    assert windows.compatible_tags == ["win_arm64"]
+    assert Platform.parse("macos_14_0_arm64").platform_machine == "arm64"
+    assert Platform.parse("manylinux_2_17_aarch64").platform_machine == "aarch64"
+
+
 def test_platform_tags_loongarch64():
     tags = Platform(os.Manylinux(2, 38), Arch.LoongArch64).compatible_tags
     assert tags[0] == "manylinux_2_38_loongarch64"
