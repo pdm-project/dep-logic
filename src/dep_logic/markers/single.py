@@ -88,6 +88,10 @@ class SingleMarker(BaseMarker):
             current_environment.update(environment)
         if "extra" in current_environment and current_environment["extra"] is None:
             current_environment["extra"] = ""
+        # Untagged builds report versions like `3.14.2+`, which PEP 440 doesn't allow
+        full_version = current_environment["python_full_version"]
+        if isinstance(full_version, str):
+            current_environment["python_full_version"] = full_version.removesuffix("+")
         return self._evaluate(current_environment)
 
     @abstractmethod
