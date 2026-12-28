@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, cast
 from dep_logic.specifiers.range import RangeSpecifier
 
 from ..specifiers import InvalidSpecifier, VersionSpecifier, parse_version_specifier
+from .os import Generic
 from .platform import Platform
 
 if TYPE_CHECKING:
@@ -297,6 +298,11 @@ class EnvSpec:
         if platform.arch != target.platform.arch:
             return EnvCompatibility.INCOMPATIBLE
         if type(platform.os) is not type(target.platform.os):
+            return EnvCompatibility.INCOMPATIBLE
+        # Generic represents several OS families; the shared type is not enough.
+        if isinstance(platform.os, Generic) and str(platform.os) != str(
+            target.platform.os
+        ):
             return EnvCompatibility.INCOMPATIBLE
 
         if hasattr(platform.os, "major") and hasattr(platform.os, "minor"):

@@ -164,6 +164,16 @@ def test_musllinux_wheel_compatibility():
             EnvCompatibility.INCOMPATIBLE,
         ),
         (
+            EnvSpec.from_spec(">=3.9", "mingw_x86_64"),
+            EnvSpec.from_spec("==3.12.*", "linux_x86_64"),
+            EnvCompatibility.INCOMPATIBLE,
+        ),
+        (
+            EnvSpec.from_spec(">=3.9", "mingw_x86_64"),
+            EnvSpec.from_spec("==3.12.*", "mingw_x86_64"),
+            EnvCompatibility.LOWER_OR_EQUAL,
+        ),
+        (
             EnvSpec.from_spec(">=3.9", "macos_x86_64", "cpython"),
             EnvSpec.from_spec("<3.10", "macos_10_9_x86_64", "cpython"),
             EnvCompatibility.HIGHER,
