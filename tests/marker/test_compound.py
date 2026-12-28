@@ -776,6 +776,8 @@ def test_intersection_avoids_combinatorial_explosion() -> None:
         ('> "3"', '!= "3.9.0"', None, ""),
         ('<= "3.8.0"', '> "3.8"', None, ""),
         ('> "3.8rc1"', '< "3.12.1"', None, ""),
+        ('== "3.8.0"', '> "3.8.5"', None, '>= "3.8.0"'),
+        ('!= "3.8.0"', '> "3.8.5"', '>= "3.9.0"', None),
     ],
 )
 def test_merging_python_version_and_python_full_version(
@@ -830,6 +832,20 @@ def test_compound_marker_with_any_and_empty(marker: str) -> None:
     assert empty & m is empty
     assert m | any_marker is any_marker
     assert any_marker | m is any_marker
+
+
+def test_python_version_in_keeps_patch_releases() -> None:
+    # Simplifying the first two gives `python_version == "3.10.0"`,
+    # which is true for all of 3.10
+    marker = (
+        parse_marker('python_version in "3.10, 3.11"')
+        & parse_marker('python_version <= "3.10"')
+        & parse_marker('python_full_version > "3.10.2"')
+    )
+    env = {"python_version": "3.10", "python_full_version": "3.10.7"}
+    assert marker.evaluate(env)
+    env["python_full_version"] = "3.10.1"
+    assert not marker.evaluate(env)
 
 
 def test_union_of_many_variables_does_not_explode() -> None:

@@ -541,6 +541,9 @@ def _normalize_python_version_specifier(marker: MarkerExpression) -> BaseSpecifi
         minor = ver.minor + 1 if includes_xy else ver.minor
         return parse_version_specifier(f"<{ver.major}.{minor}")
     splitted = [p.strip() for p in value.split(".")]
+    if op in ("==", "!=") and len(splitted) > 2 and set(splitted[2:]) == {"0"}:
+        # python_version == '3.8.0' is true for all of 3.8, not only for 3.8.0
+        splitted = splitted[:2]
     if len(splitted) > 2 or "*" in splitted:
         return marker.specifier
     if op in ("==", "!="):
