@@ -98,7 +98,8 @@ class Platform:
             return "windows_amd64"
         if isinstance(self.os, (os.Macos, os.Windows)) and self.arch == Arch.Aarch64:
             return f"{self.os}_arm64"
-        return f"{self.os}_{self.arch}"
+        # Not `str(self.arch)`: keep `x86` in the names that lock files contain
+        return f"{self.os}_{self.arch.value}"
 
     @classmethod
     def current(cls) -> Self:
@@ -125,6 +126,13 @@ class Platform:
             architecture = version_arch
             if version_arch.startswith("x86_64"):
                 architecture = "x86_64"
+
+        if operating_system == "linux" and struct.calcsize("P") == 4:
+            # A 32-bit Python on a 64-bit kernel, for example in an i386 container
+            # or on 32-bit Raspberry Pi OS, reports the architecture of the kernel.
+            architecture = {"x86_64": "i686", "aarch64": "armv7l"}.get(
+                architecture, architecture
+            )
 
         if operating_system == "linux":
             from packaging._manylinux import _get_glibc_version
@@ -292,6 +300,8 @@ class Platform:
             return "arm64"
         if isinstance(self.os, os.Windows) and self.arch == Arch.X86_64:
             return "AMD64"
+        if isinstance(self.os, os.Windows):
+            return self.arch.value
         return str(self.arch)
 
     @cached_property
@@ -340,7 +350,8 @@ class Arch(Enum):
     LoongArch64 = "loongarch64"
 
     def __str__(self) -> str:
-        return self.value
+        # Linux reports 32-bit x86 as `i686`, and wheels are tagged like that
+        return "i686" if self == Arch.X86 else self.value
 
     def get_minimum_manylinux_minor(self) -> int | None:
         if self in [
@@ -350,6 +361,7 @@ class Arch(Enum):
             Arch.Powerpc64Le,
             Arch.S390X,
             Arch.RISCV64,
+            Arch.LoongArch64,
         ]:
             return 17
         elif self in [Arch.X86, Arch.X86_64]:
@@ -379,4 +391,7 @@ class Arch(Enum):
             return cls.X86_64
         if arch == "arm64":
             return cls.Aarch64
+        if arch == "armv8l":
+            # 32-bit userland on an ARMv8 CPU, which runs the armv7l wheels
+            return cls.Armv7L
         return cls(arch)
