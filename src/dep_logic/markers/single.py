@@ -160,13 +160,22 @@ class MarkerExpression(SingleMarker):
         )
 
     def _get_specifier(self) -> BaseSpecifier:
-        from dep_logic.specifiers import parse_version_specifier
-
         if self.is_containment:
             op = "contains" if self.op == "in" else "not contains"
             return GenericSpecifier(op, self.value)
         if self.name not in self._VERSION_LIKE_MARKER_NAME:
             return GenericSpecifier(self.op, self.value)
+        if self.name == "platform_release":
+            # Kernel releases aren't always versions: `6.1.0-generic`
+            try:
+                return self._get_version_specifier()
+            except ValueError:
+                return GenericSpecifier(self.op, self.value)
+        return self._get_version_specifier()
+
+    def _get_version_specifier(self) -> BaseSpecifier:
+        from dep_logic.specifiers import parse_version_specifier
+
         if self.op in ("in", "not in"):
             versions: list[str] = []
             op, glue = ("==", "||") if self.op == "in" else ("!=", ",")
@@ -447,11 +456,10 @@ def _merge_single_markers(
     if marker1.name != marker2.name:
         return None
 
-    if (
-        marker1.is_containment != marker2.is_containment
-        and marker1.name in SingleMarker._VERSION_LIKE_MARKER_NAME
+    if isinstance(marker1.specifier, GenericSpecifier) != isinstance(
+        marker2.specifier, GenericSpecifier
     ):
-        # Substring matching can't be combined with version comparison
+        # String comparison can't be combined with version comparison
         return None
 
     # "extra" is special because it can have multiple values at the same time.
@@ -464,6 +472,9 @@ def _merge_single_markers(
         else:
             result_specifier = marker1.specifier | marker2.specifier
     except NotImplementedError:
+        if marker1.name in SingleMarker._VERSION_LIKE_MARKER_NAME:
+            # The values can be merged with versions later
+            return None
         if marker1.op == marker2.op == "==" and merge_class is MarkerUnion:
             return EqualityMarkerUnion(
                 marker1.name, OrderedSet([marker1.value, marker2.value])
