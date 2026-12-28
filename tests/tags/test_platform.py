@@ -323,6 +323,62 @@ def test_platform_tags_musl():
     ]
 
 
+def test_platform_tags_linux_x86():
+    # Wheels for 32-bit x86 are tagged `i686` on Linux, not `x86`
+    platform = Platform.parse("manylinux_2_17_i686")
+    assert platform == Platform.parse("manylinux_2_17_x86")
+    assert platform.platform_machine == "i686"
+    tags = platform.compatible_tags
+    assert tags[:2] == ["manylinux_2_17_i686", "manylinux2014_i686"]
+    assert tags[-3:] == ["manylinux_2_5_i686", "manylinux1_i686", "linux_i686"]
+
+    tags = Platform(os.Musllinux(1, 2), Arch.X86).compatible_tags
+    assert tags == [
+        "linux_i686",
+        "musllinux_1_2_i686",
+        "musllinux_1_1_i686",
+        "musllinux_1_0_i686",
+    ]
+
+
+def test_x86_names():
+    assert str(Arch.X86) == "i686"
+    # The names in existing lock files stay the same
+    assert str(Platform.parse("manylinux_2_17_i686")) == "manylinux_2_17_x86"
+    windows = Platform.parse("windows_x86")
+    assert str(windows) == "windows_x86"
+    assert windows.platform_machine == "x86"
+
+
+def test_platform_tags_loongarch64():
+    tags = Platform(os.Manylinux(2, 38), Arch.LoongArch64).compatible_tags
+    assert tags[0] == "manylinux_2_38_loongarch64"
+    assert tags[-1] == "linux_loongarch64"
+
+
+@pytest.mark.parametrize(
+    "sysconfig_platform,pointer_size,expected",
+    [
+        ("linux-x86_64", 8, Arch.X86_64),
+        ("linux-x86_64", 4, Arch.X86),
+        ("linux-i686", 4, Arch.X86),
+        ("linux-aarch64", 8, Arch.Aarch64),
+        ("linux-aarch64", 4, Arch.Armv7L),
+        ("linux-armv8l", 4, Arch.Armv7L),
+        ("linux-armv7l", 4, Arch.Armv7L),
+    ],
+)
+def test_current_platform_32_bit_python(
+    monkeypatch, sysconfig_platform, pointer_size, expected
+):
+    # The platform reported by sysconfig follows the kernel, not the interpreter
+    monkeypatch.setattr("sysconfig.get_platform", lambda: sysconfig_platform)
+    monkeypatch.setattr("struct.calcsize", lambda _: pointer_size)
+    monkeypatch.setattr("packaging._musllinux._get_musl_version", lambda _: None)
+    monkeypatch.setattr("packaging._manylinux._get_glibc_version", lambda: (2, 36))
+    assert Platform.current() == Platform(os.Manylinux(2, 36), expected)
+
+
 @pytest.mark.parametrize(
     "text,expected,normalized",
     [
