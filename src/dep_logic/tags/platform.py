@@ -40,11 +40,11 @@ class Platform:
 
     @classmethod
     def parse(cls, platform: str) -> Self:
-        """Parse a platform string (e.g., `linux_x86_64`, `macosx_10_9_x86_64`, or `win_amd64`)
+        """Parse a platform string (e.g., `linux_x86_64`, `macosx_10_9_x86_64`, or `windows_amd64`)
 
         Available operating systems:
         - `linux`: an alias for `manylinux_2_17_x86_64`
-        - `windows`: an alias for `win_amd64`
+        - `windows`: an alias for `windows_amd64`
         - `macos`: an alias for `macos_14_0_arm64`
         - `alpine`: an alias for `musllinux_1_2_x86_64`
         - `windows_amd64`
