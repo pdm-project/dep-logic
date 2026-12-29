@@ -284,3 +284,70 @@ def test_merged_full_version_keeps_specifier_precision(
             "python_full_version": version,
         }
         assert merged.evaluate(environment) is matches
+
+
+@pytest.mark.parametrize(
+    ("comparison", "membership", "release", "expected_and", "expected_or"),
+    [
+        (
+            'platform_release == "6"',
+            'platform_release in "6.1 6.2"',
+            "6",
+            True,
+            True,
+        ),
+        (
+            'platform_release == "6.1.0"',
+            'platform_release not in "6.1"',
+            "6.1.0",
+            True,
+            True,
+        ),
+        (
+            'platform_release == "1"',
+            'platform_release in ""',
+            "1",
+            False,
+            True,
+        ),
+        (
+            'platform_release == "6.1"',
+            'platform_release in "6.1.0"',
+            "6.1.0",
+            True,
+            True,
+        ),
+        (
+            'platform_release == "6.1"',
+            'platform_release in "6.1"',
+            "6.1.0",
+            False,
+            True,
+        ),
+        (
+            'platform_release == "6.1-generic"',
+            'platform_release in "6.1-generic 6.2-generic"',
+            "6.1-generic",
+            True,
+            True,
+        ),
+    ],
+)
+def test_platform_release_membership_merges_preserve_string_semantics(
+    comparison: str,
+    membership: str,
+    release: str,
+    expected_and: bool,
+    expected_or: bool,
+) -> None:
+    first, second = parse_marker(comparison), parse_marker(membership)
+    environment: dict[str, str | set[str]] = {"platform_release": release}
+
+    assert (
+        first.evaluate(environment) and second.evaluate(environment)
+    ) is expected_and
+    assert (first.evaluate(environment) or second.evaluate(environment)) is expected_or
+    assert (first & second).evaluate(environment) is expected_and
+    assert (second & first).evaluate(environment) is expected_and
+    assert (first | second).evaluate(environment) is expected_or
+    assert (second | first).evaluate(environment) is expected_or
