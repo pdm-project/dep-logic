@@ -190,6 +190,28 @@ def test_parse_version_like_markers(
     assert m.evaluate(env)
 
 
+@pytest.mark.parametrize(
+    ("marker", "expected"),
+    [
+        ('python_full_version >= "3.9"', True),
+        ('python_full_version < "3.9"', False),
+        ('"3.9" <= python_full_version', True),
+        ('python_full_version == "3.14.*"', True),
+        ('python_full_version == "3.14.2"', True),
+        ('python_full_version >= "3.9" and python_full_version < "4"', True),
+        ('python_full_version < "3.9" or os_name == "foo"', False),
+    ],
+)
+def test_untagged_python_build(marker: str, expected: bool) -> None:
+    # Python built from a branch rather than a tag, for example pyenv's 3.14-dev
+    environment: dict[str, str | set[str]] = {
+        "python_version": "3.14",
+        "python_full_version": "3.14.2+",
+    }
+    assert parse_marker(marker).evaluate(environment) is expected
+    assert environment["python_full_version"] == "3.14.2+"
+
+
 @pytest.mark.parametrize("variable", ["extras", "dependency_groups"])
 @pytest.mark.parametrize(
     "expression,result",
