@@ -296,11 +296,13 @@ class Platform:
 
     @cached_property
     def platform_machine(self) -> str:
-        if isinstance(self.os, (os.Windows, os.Macos)) and self.arch == Arch.Aarch64:
+        if isinstance(self.os, os.Macos) and self.arch == Arch.Aarch64:
             return "arm64"
-        if isinstance(self.os, os.Windows) and self.arch == Arch.X86_64:
-            return "AMD64"
         if isinstance(self.os, os.Windows):
+            if self.arch == Arch.Aarch64:
+                return "ARM64"
+            if self.arch == Arch.X86_64:
+                return "AMD64"
             return self.arch.value
         return str(self.arch)
 
