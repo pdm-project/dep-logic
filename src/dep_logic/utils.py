@@ -218,3 +218,8 @@ class OrderedSet(AbstractSet[T]):
 
 def normalize_name(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def quote(value: str) -> str:
+    """Quote a marker value, which has no escapes and never contains both quotes."""
+    return f"'{value}'" if '"' in value else f'"{value}"'

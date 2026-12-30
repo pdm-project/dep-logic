@@ -81,3 +81,20 @@ def test_parses_invalid(marker_string: str):
 )
 def test_parses_pep345_valid(marker_string: str) -> None:
     parse_marker(marker_string)
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        """platform_version == 'a"b'""",
+        """'a"b' in platform_version""",
+        """platform_version == "a'b\"""",
+        """platform_version == 'a"b' or platform_version == "c\"""",
+        """platform_version != 'a"b' and platform_version != "c\"""",
+    ],
+)
+def test_parse_marker_with_quotes_in_value(marker: str) -> None:
+    parsed = parse_marker(marker)
+
+    assert str(parsed) == marker
+    assert parse_marker(str(parsed)) == parsed

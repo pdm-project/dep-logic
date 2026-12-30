@@ -16,7 +16,7 @@ from dep_logic.markers.empty import EmptyMarker
 from dep_logic.specifiers import BaseSpecifier
 from dep_logic.specifiers.base import VersionSpecifier
 from dep_logic.specifiers.generic import GenericSpecifier
-from dep_logic.utils import OrderedSet, get_reflect_op, normalize_name
+from dep_logic.utils import OrderedSet, get_reflect_op, normalize_name, quote
 
 if t.TYPE_CHECKING:
     from dep_logic.markers.multi import MultiMarker
@@ -197,8 +197,8 @@ class MarkerExpression(SingleMarker):
 
     def __str__(self) -> str:
         if self.reversed:
-            return f'"{self.value}" {get_reflect_op(self.op)} {self.name}'
-        return f'{self.name} {self.op} "{self.value}"'
+            return f"{quote(self.value)} {get_reflect_op(self.op)} {self.name}"
+        return f"{self.name} {self.op} {quote(self.value)}"
 
     def __invert__(self) -> BaseMarker:
         if inverted_op := _invert_ops.get(self.op):
@@ -275,7 +275,7 @@ class EqualityMarkerUnion(SingleMarker):
     values: OrderedSet[str]
 
     def __str__(self) -> str:
-        return " or ".join(f'{self.name} == "{value}"' for value in self.values)
+        return " or ".join(f"{self.name} == {quote(value)}" for value in self.values)
 
     def __invert__(self) -> BaseMarker:
         return InequalityMultiMarker(self.name, self.values)
@@ -350,7 +350,7 @@ class InequalityMultiMarker(SingleMarker):
     values: OrderedSet[str]
 
     def __str__(self) -> str:
-        return " and ".join(f'{self.name} != "{value}"' for value in self.values)
+        return " and ".join(f"{self.name} != {quote(value)}" for value in self.values)
 
     def __invert__(self) -> BaseMarker:
         return EqualityMarkerUnion(self.name, self.values)
