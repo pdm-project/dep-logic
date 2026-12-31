@@ -331,6 +331,64 @@ def test_merged_full_version_keeps_specifier_precision(
             True,
             True,
         ),
+        # Reverse containment compares the literal against the full release string.
+        (
+            'platform_release == "6.1"',
+            '"6.1.0" in platform_release',
+            "6.1.0",
+            True,
+            True,
+        ),
+        (
+            'platform_release == "6.1"',
+            '"6.1.0" in platform_release',
+            "6.1",
+            False,
+            True,
+        ),
+        (
+            'platform_release == "6.1.0"',
+            '"6.1.0" not in platform_release',
+            "6.1",
+            True,
+            True,
+        ),
+        (
+            'platform_release == "6.1.0"',
+            '"6.1" not in platform_release',
+            "6.1.0",
+            False,
+            True,
+        ),
+        (
+            'platform_release == "6.1-generic"',
+            '"generic" in platform_release',
+            "6.1-generic",
+            True,
+            True,
+        ),
+        (
+            'platform_release == "6.1-generic"',
+            '"generic" not in platform_release',
+            "6.1-generic",
+            False,
+            True,
+        ),
+        # Forward membership and reverse non-containment aren't complements.
+        (
+            'platform_release in "6.1"',
+            '"6.1" not in platform_release',
+            "6",
+            True,
+            True,
+        ),
+        (
+            'platform_release in "6.1"',
+            '"6.1" not in platform_release',
+            "6.1.0",
+            False,
+            False,
+        ),
     ],
 )
 def test_platform_release_membership_merges_preserve_string_semantics(
