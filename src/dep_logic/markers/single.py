@@ -170,6 +170,9 @@ class MarkerExpression(SingleMarker):
         if self.name not in self._VERSION_LIKE_MARKER_NAME:
             return GenericSpecifier(self.op, self.value)
         if self.name == "platform_release":
+            # Membership compares release strings, not normalized versions.
+            if self.op in ("in", "not in"):
+                return GenericSpecifier(self.op, self.value)
             # Kernel releases aren't always versions: `6.1.0-generic`
             try:
                 return self._get_version_specifier()
