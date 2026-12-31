@@ -1,3 +1,4 @@
+# Modified December 2026: preserve implementation-version comparison direction.
 from __future__ import annotations
 
 import functools
@@ -115,7 +116,13 @@ class MarkerExpression(SingleMarker):
         return self.reversed and self.op in ("in", "not in")
 
     def _key(self) -> tuple[str, str, str, bool]:
-        return self.name, self.op, self.value, self.is_containment
+        return (
+            self.name,
+            self.op,
+            self.value,
+            self.is_containment
+            or (self.name == "implementation_version" and self.reversed),
+        )
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, MarkerExpression):
@@ -263,7 +270,10 @@ class MarkerExpression(SingleMarker):
                 pass
             else:
                 try:
-                    return spec.contains(Version(lhs))
+                    prereleases = (
+                        True if self.name == "implementation_version" else None
+                    )
+                    return spec.contains(Version(lhs), prereleases=prereleases)
                 except InvalidVersion:
                     pass
 
@@ -472,6 +482,9 @@ def _merge_single_markers(
     # "extra" is special because it can have multiple values at the same time.
     # That's why we can only merge two "extra" markers if they have the same value.
     if marker1.name == "extra" and marker1.value != marker2.value:  # type: ignore[attr-defined]
+        return None
+    # String-based merging does not preserve PEP 440 implementation versions.
+    if marker1.name == "implementation_version":
         return None
     try:
         if merge_class is MultiMarker:
