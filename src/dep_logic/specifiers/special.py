@@ -1,6 +1,8 @@
+from __future__ import annotations
+
 import typing as t
 
-from dep_logic.specifiers.base import BaseSpecifier
+from dep_logic.specifiers.base import BaseSpecifier, UnparsedVersion
 
 
 class EmptySpecifier(BaseSpecifier):
@@ -38,6 +40,11 @@ class EmptySpecifier(BaseSpecifier):
     def __contains__(self, value: str) -> bool:
         return False
 
+    def contains(
+        self, version: UnparsedVersion, prereleases: bool | None = None
+    ) -> bool:
+        return False
+
 
 class AnySpecifier(BaseSpecifier):
     def __invert__(self) -> BaseSpecifier:
@@ -73,3 +80,10 @@ class AnySpecifier(BaseSpecifier):
 
     def __contains__(self, value: str) -> bool:
         return True
+
+    def contains(
+        self, version: UnparsedVersion, prereleases: bool | None = None
+    ) -> bool:
+        from dep_logic.specifiers.range import RangeSpecifier
+
+        return RangeSpecifier().contains(version, prereleases)
